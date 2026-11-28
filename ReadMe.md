@@ -347,16 +347,17 @@ See [Access logs for your Application Load Balancer](https://docs.aws.amazon.com
 
 AWS Backup backs up the safe bucket, which holds uploaded files that have passed virus scanning (`prsdb-uploaded-files-<environment>`), to the `prsdb-backup-vault-<environment>` backup vault in `eu-west-2`.
 A continuous backup lets the bucket be restored to any point in time within the retention period: 35 days in production and 7 days in integration, test, and NFT.
+Each day a snapshot of the bucket is also taken in `eu-west-2` and copied to the `prsdb-backup-vault-<environment>` backup vault in `eu-west-1`, kept for the same retention period.
 Objects that have been in a backup vault for 60 days move to AWS Backup's lower-cost storage tier.
 
-The backups are configured by the `backup` module and can be switched off per environment with `point_in_time_recovery_enabled` in `terraform/<environment>/main.tf`.
+The backups are configured by the `backup` module and can be switched off per environment with `point_in_time_recovery_enabled` and `cross_region_copy_enabled` in `terraform/<environment>/main.tf`.
 Switching them off stops new backups; existing recovery points are kept until they expire.
-The backup vault's access policy stops anyone deleting recovery points or shortening their retention, so they are only removed when they expire.
+The backup vaults' access policies stop anyone deleting recovery points or shortening their retention, so they are only removed when they expire.
 Changing `backup_retention_days` stops the current continuous backup and starts a new full one, which also triggers the `<environment>-backup-failure` alarm once.
 
 Continuous backups need the bucket's Amazon EventBridge notifications to stay on; if they are turned off, backups stop without any job failing.
 Two non-critical alarms watch the backups:
-- `<environment>-backup-failure`: a backup job failed or completed with issues, or a continuous backup stopped
+- `<environment>-backup-failure`: a backup job failed or completed with issues, a copy to `eu-west-1` failed, or a continuous backup stopped
 - `s3-backup-at-risk-<environment>`: a backup vault, plan, selection or recovery point was deleted, a backup vault's access policy was changed or deleted, a backup vault KMS key was disabled or scheduled for deletion (except in NFT, where CloudTrail does not log KMS events), or the safe bucket's notification settings changed
 
 Terraform changes that delete a backup plan or selection, or change the vault's access policy or the bucket's notifications, also trigger these alarms once.
@@ -373,6 +374,17 @@ Terraform changes that delete a backup plan or selection, or change the vault's 
 
 Restored objects are stored in S3 Standard with new version IDs and creation dates.
 Delete any bucket created for a restore once it is no longer needed, as it is not managed by Terraform.
+
+### Restoring the safe bucket from the eu-west-1 copies
+
+Use the copies if `eu-west-2` is unavailable.
+They are daily snapshots, so they restore the bucket as it was when the snapshot was taken, not to any point in time.
+
+1. In the AWS Backup console in `eu-west-1`, open the `prsdb-backup-vault-<environment>` backup vault and select the latest recovery point for `arn:aws:s3:::prsdb-uploaded-files-<environment>`.
+2. Choose **Restore** and restore to a new bucket in `eu-west-1`. A recovery point can only be restored in its own region.
+3. Leave **Restore ACLs** off.
+4. For encryption, choose SSE-S3 or a KMS key in `eu-west-1`; the bucket's `eu-west-2` key cannot be used.
+5. Choose the `prsdb-AWSBackup-role-<environment>` IAM role and start the restore.
 
 ## Creating a new scheduled task
 

@@ -296,10 +296,15 @@ module "backup" {
   count  = var.task_definition_created ? 1 : 0
   source = "../modules/backup"
 
+  providers = {
+    aws.eu-west-1 = aws.eu-west-1
+  }
+
   environment_name                 = local.environment_name
   s3_bucket_arns                   = var.task_definition_created ? [module.file_upload[0].safe_bucket_arn] : []
   backup_retention_days            = 7
   point_in_time_recovery_enabled   = true
+  cross_region_copy_enabled        = true
   non_critical_alarm_sns_topic_arn = var.task_definition_created ? module.monitoring[0].non_critical_alarm_sns_topic_arn : null
 }
 
