@@ -69,9 +69,10 @@ test.each([
   const mutation = steps.findIndex(step => step.name === operation);
   expect(check).toBeGreaterThanOrEqual(0);
   expect(check).toBeLessThan(mutation);
-  if (file !== ".github/workflows/refresh-task-definitions.yml") {
-    expect(steps[check].if).toContain("inputs.environment == 'nft'");
-  }
+  const expectedCondition = file === ".github/workflows/apply.yml"
+    ? "inputs.environment == 'nft'"
+    : "inputs.environment == 'nft' && github.repository == 'communitiesuk/prsdb-infra'";
+  expect(steps[check].if).toBe(expectedCondition);
 });
 
 test("shared ECS workflow only checks performance runs for infra-initiated NFT deployments", () => {
@@ -84,6 +85,27 @@ test("shared ECS workflow only checks performance runs for infra-initiated NFT d
   expect(check.if).toBe(condition);
   expect(checkout.if).toBe(condition);
   expect(check.run).toBe("bash scripts/check-nft-workflows.sh");
+});
+
+test("NFT deployment task definition checks only run for infra-initiated deploys", () => {
+  const workflow = yaml.load(fs.readFileSync(path.join(root, ".github/workflows/update-task-definition.yml"), "utf8"));
+  const check = workflow.jobs.apply.steps.find(step => step.name === "Check for active NFT performance tests");
+
+  expect(check.if).toBe("inputs.environment == 'nft' && github.repository == 'communitiesuk/prsdb-infra'");
+});
+
+test("obsolete step IDs are removed from the NFT workflow steps", () => {
+  const workflows = [
+    [".github/workflows/apply.yml", "apply", "Terraform apply"],
+    [".github/workflows/update-task-definition.yml", "apply", "Terraform apply"],
+    [".github/workflows/refresh-task-definitions.yml", "refresh-one-login-simulator", "Refresh One Login simulator service"],
+  ];
+
+  for (const [file, job, name] of workflows) {
+    const workflow = yaml.load(fs.readFileSync(path.join(root, file), "utf8"));
+    const step = workflow.jobs[job].steps.find(candidate => candidate.name === name);
+    expect(step.id).toBeUndefined();
+  }
 });
 
 test("NFT deploy remains active until both ECS services are stable", () => {

@@ -13,7 +13,6 @@ on:
       image-uri:
         type: string
         description: 'The URI of the docker image for the task definition'
-
 permissions:
   id-token: write
   contents: read
@@ -93,7 +92,7 @@ jobs:
           terraform_version: 1.9.1
 
       - name: Check for active NFT performance tests
-        if: inputs.environment == 'nft'
+        if: inputs.environment == 'nft' && github.repository == 'communitiesuk/prsdb-infra'
         run: bash scripts/check-nft-workflows.sh
 
       - name: Terraform Init
@@ -101,6 +100,5 @@ jobs:
         working-directory: "terraform/${{ inputs.environment }}/ecs_task_definition"
 
       - name: Terraform apply
-        id: terraform_apply
         run: terraform apply -auto-approve -input=false
         working-directory: "terraform/${{ inputs.environment }}/ecs_task_definition"

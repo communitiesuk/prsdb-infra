@@ -130,6 +130,10 @@ are not atomic: concurrent starts can still overlap. Local applies and direct
 AWS changes are not covered, so coordinate them with the test and deployment
 owners before making changes.
 
+The infrastructure checks read public workflow status without authentication.
+GitHub API rate limits may affect these checks; they fail closed if the API is
+unavailable or returns an invalid response.
+
 After an unsuccessful or interrupted performance run, inspect its private
 recovery checkpoints and verify the database, services and maintenance
 schedules before any NFT operation. The workflow checks do not prevent a new

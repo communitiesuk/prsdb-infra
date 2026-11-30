@@ -15,7 +15,6 @@ on:
         required: false
         type: boolean
         default: true
-
 permissions:
   id-token: write
   contents: read
@@ -136,7 +135,6 @@ jobs:
         working-directory: terraform/${{ inputs.environment }}
 
       - name: Terraform apply
-        id: terraform_apply
         run: terraform apply -auto-approve -input=false
         working-directory: terraform/${{ inputs.environment }}
 

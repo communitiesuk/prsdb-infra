@@ -10,7 +10,6 @@ on:
         description: "The id of the AWS account to deploy to"
         type: string
         required: true
-
 permissions:
   id-token: write
   contents: read
@@ -65,10 +64,10 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Check for active NFT performance tests
+        if: inputs.environment == 'nft' && github.repository == 'communitiesuk/prsdb-infra'
         run: bash scripts/check-nft-workflows.sh
 
       - name: Refresh One Login simulator service
-        id: refresh
         run: |
           aws ecs update-service \
             --cluster nft-app \
