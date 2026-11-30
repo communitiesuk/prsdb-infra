@@ -4,7 +4,7 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~>5.0"
+      version = "~> 6.24"
     }
   }
 
@@ -26,9 +26,14 @@ provider "aws" {
   region = "us-east-1"
 }
 
+provider "aws" {
+  alias  = "eu-west-1"
+  region = "eu-west-1"
+}
+
 locals {
   environment_name = "production"
-  multi_az         = false
+  multi_az         = true
   application_port = 8080
   database_port    = 5432
   redis_port       = 6379
@@ -75,6 +80,8 @@ module "networking" {
   environment_name             = local.environment_name
   number_of_availability_zones = 2
   number_of_isolated_subnets   = 2 # RDS requires there to be 2 subnets in different AZs even when multi-AZ is disabled
+  use_regional_nat_gateway     = true
+  retain_zonal_nat_gateway     = true
 
   vpc_flow_cloudwatch_log_expiration_days = local.cloudwatch_log_expiration_days
 }
@@ -147,6 +154,12 @@ module "github_actions_access" {
   ecr_describe_images_policy_arn = module.ecr.describe_ecr_images_policy_arn
 }
 
+module "read_only_investigator" {
+  source = "../modules/read_only_investigator"
+
+  environment_name = local.environment_name
+}
+
 module "secrets" {
   source = "../modules/secrets"
 
@@ -177,17 +190,22 @@ module "bastion" {
 module "database" {
   source = "../modules/rds"
 
-  environment_name                = local.environment_name
-  database_password               = module.secrets.database_password.result
-  database_port                   = local.database_port
-  allocated_storage               = local.database_allocated_storage
-  backup_retention_period         = 35
-  db_subnet_group_name            = module.networking.db_subnet_group_name
-  instance_class                  = "db.t4g.small"
-  multi_az                        = local.multi_az
-  vpc_id                          = module.networking.vpc.id
-  webapp_task_execution_role_name = module.ecr.webapp_ecs_task_role_name
-  bastion_group_id                = module.bastion.security_group_id
+  providers = {
+    aws.eu-west-1 = aws.eu-west-1
+  }
+
+  environment_name                        = local.environment_name
+  database_password                       = module.secrets.database_password.result
+  database_port                           = local.database_port
+  allocated_storage                       = local.database_allocated_storage
+  backup_retention_period                 = 35
+  db_subnet_group_name                    = module.networking.db_subnet_group_name
+  instance_class                          = "db.t4g.small"
+  multi_az                                = local.multi_az
+  vpc_id                                  = module.networking.vpc.id
+  webapp_task_execution_role_name         = module.ecr.webapp_ecs_task_role_name
+  bastion_group_id                        = module.bastion.security_group_id
+  cross_region_backup_replication_enabled = true
 }
 
 module "redis" {
@@ -209,8 +227,9 @@ module "ecs_service" {
   source = "../modules/ecs_service"
 
   environment_name                = local.environment_name
-  webapp_task_desired_count       = 1
-  async_worker_task_desired_count = 1
+  webapp_task_desired_count       = 2
+  async_worker_task_desired_count = 2
+  availability_zone_rebalancing   = "ENABLED"
   application_port                = local.application_port
   database_port                   = local.database_port
   redis_port                      = local.redis_port
@@ -232,6 +251,17 @@ module "file_upload" {
   critical_alarm_sns_topic_arn     = one(module.monitoring[*].critical_alarm_sns_topic_arn)
 }
 
+module "backup" {
+  count  = var.task_definition_created ? 1 : 0
+  source = "../modules/backup"
+
+  environment_name                 = local.environment_name
+  s3_bucket_arns                   = var.task_definition_created ? [module.file_upload[0].safe_bucket_arn] : []
+  backup_retention_days            = 35
+  point_in_time_recovery_enabled   = true
+  non_critical_alarm_sns_topic_arn = var.task_definition_created ? module.monitoring[0].non_critical_alarm_sns_topic_arn : null
+}
+
 module "monitoring" {
   count  = var.task_definition_created ? 1 : 0
   source = "../modules/monitoring"
@@ -249,11 +279,17 @@ module "monitoring" {
   alb_target_group_arn_suffix      = module.frontdoor.load_balancer.target_group_arn_suffix
   ecs_cluster_name                 = var.task_definition_created ? module.ecs_service[0].ecs_cluster_name : ""
   ecs_service_name                 = var.task_definition_created ? module.ecs_service[0].ecs_service_name : ""
+  webapp_scaling_min_capacity      = 2
+  webapp_scaling_max_capacity      = local.webapp_scaling_max_capacity
   elasticache_cluster_ids          = toset(module.redis.redis_cluster_ids)
   database_allocated_storage       = local.database_allocated_storage
   database_identifier              = module.database.database_identifier
+  backup_replication_kms_key_arn   = module.database.backup_replication_kms_key_arn
   webapp_ecs_task_role_name        = module.ecr.webapp_ecs_task_role_name
   enable_kms_cloudtrail_events     = var.enable_kms_cloudtrail_events
+  backup_vault_kms_key_arns        = var.task_definition_created ? module.backup[0].backup_vault_kms_key_arns : []
+  backup_role_arn                  = var.task_definition_created ? module.backup[0].backup_role_arn : ""
+  backed_up_s3_bucket_names        = var.task_definition_created ? [module.file_upload[0].safe_bucket_name] : []
 }
 
 module "email_queue" {

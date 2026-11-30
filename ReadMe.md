@@ -70,6 +70,24 @@ Create an access key in the AWS portal on the Security credentials page (just be
 
 You should now be able to start an `aws-vault exec` session using the instructions from the section above.
 
+### Using the read-only investigator role
+Each environment has a `<environment name>-read-only-investigator` role for investigating issues.
+It can read resource metadata, CloudWatch logs and metrics, Performance Insights, and dead letter queue messages.
+It cannot make changes, read secret or SecureString parameter values, download S3 objects, receive messages from other queues, or open sessions to the bastion, database or Redis.
+
+The role is assumed from the SSO developer role. Add a profile for each environment to your `~/.aws/config` (see `setup/profile-template`), for example:
+
+```shell
+[profile mhclg-int-investigator]
+source_profile = mhclg-int
+role_arn = arn:aws:iam::<int account id>:role/integration-read-only-investigator
+region = eu-west-2
+```
+
+Then run `aws-vault exec mhclg-int-investigator -- <your preferred shell>`. Sessions last at most one hour because the role is assumed from another role.
+
+Receiving a dead letter queue message hides it for the queue's visibility timeout, so pass `--visibility-timeout 0` to `aws sqs receive-message`.
+
 ## Setting up secret detection
 
 This repository uses a pre-commit hook to detect secrets before they are committed. To set this up, first make sure that Python 3 is installed on your machine.
@@ -173,6 +191,16 @@ Run `terraform plan` to see what changes will be made, and if everything looks c
 The terraform will applied when your PR is merged.
 
 If there are problems, it may be necessary to make updates manually from the terminal using `terrform apply`, but we should aim to apply terraform via the git pipeline where possible.
+
+### Webapp service scaling
+
+Production and NFT webapp services use CPU target tracking. NFT's minimum, maximum and CPU target are configurable with `webapp_scaling_min_capacity`, `webapp_scaling_max_capacity` and `webapp_scaling_cpu_target`. Production's maximum of 15 is provisional: rerun the performance load test and review the result before applying to Production.
+
+The shared webapp service ignores changes to `desired_count` in all environments, including Integration and Test, so Terraform does not reconcile their webapp desired counts. Terraform continues to manage the async worker's desired count.
+
+Production has paired one-time Europe/London actions around the dates in `regional_deadlines`, which defaults to the 2027 regional registration deadlines. These raise the minimum to 6 at 07:00 the day before each deadline and restore it to 2 at 01:00 the day after. Terraform deliberately ignores changes to the Production minimum so an apply during a deadline window does not undo the schedule; change the minimum explicitly if an operational correction is required. The running-below-minimum alarm uses the configured baseline minimum of 2, not the temporarily raised minimum during these windows.
+
+The shared ECS task module sets the container stop timeout for webapp and worker tasks. The `ecs_task_definition` directories are separate Terraform roots and states for integration, test, NFT and Production: review and deploy their plans separately from the environment infrastructure plans.
 
 ### Running tests
 We have javascript testing setup, initially this is for testing cloudfront functions.
@@ -314,6 +342,37 @@ URLs and IP addresses can contain sensitive information; access remains governed
 
 Load balancer access logging is best-effort, not a complete audit trail of every request, and an empty log group can also mean there has been no traffic.
 See [Access logs for your Application Load Balancer](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-access-logs.html) and [CloudWatch Logs for your Application Load Balancer](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-cloudwatch-logs.html) for the logged fields and delivery details.
+
+## Safe bucket backups
+
+AWS Backup backs up the safe bucket, which holds uploaded files that have passed virus scanning (`prsdb-uploaded-files-<environment>`), to the `prsdb-backup-vault-<environment>` backup vault in `eu-west-2`.
+A continuous backup lets the bucket be restored to any point in time within the retention period: 35 days in production and 7 days in integration, test, and NFT.
+Objects that have been in a backup vault for 60 days move to AWS Backup's lower-cost storage tier.
+
+The backups are configured by the `backup` module and can be switched off per environment with `point_in_time_recovery_enabled` in `terraform/<environment>/main.tf`.
+Switching them off stops new backups; existing recovery points are kept until they expire.
+The backup vault's access policy stops anyone deleting recovery points or shortening their retention, so they are only removed when they expire.
+Changing `backup_retention_days` stops the current continuous backup and starts a new full one, which also triggers the `<environment>-backup-failure` alarm once.
+
+Continuous backups need the bucket's Amazon EventBridge notifications to stay on; if they are turned off, backups stop without any job failing.
+Two non-critical alarms watch the backups:
+- `<environment>-backup-failure`: a backup job failed or completed with issues, or a continuous backup stopped
+- `s3-backup-at-risk-<environment>`: a backup vault, plan, selection or recovery point was deleted, a backup vault's access policy was changed or deleted, a backup vault KMS key was disabled or scheduled for deletion (except in NFT, where CloudTrail does not log KMS events), or the safe bucket's notification settings changed
+
+Terraform changes that delete a backup plan or selection, or change the vault's access policy or the bucket's notifications, also trigger these alarms once.
+
+### Restoring the safe bucket
+
+1. In the AWS Backup console in `eu-west-2`, open **Protected resources** and select `arn:aws:s3:::prsdb-uploaded-files-<environment>`.
+2. Select the continuous recovery point, choose **Restore**, and pick the date and time to restore to.
+3. Restore the whole bucket, or up to 5 specific objects or prefixes.
+4. Restore to a new bucket, then copy the objects you need into the safe bucket. Restores never overwrite or delete objects, and any destination bucket must have versioning enabled.
+5. Leave **Restore ACLs** off: the bucket enforces bucket owner object ownership, so it does not use ACLs.
+6. For encryption, choose the `alias/uploaded-files-encryption-<environment>` KMS key.
+7. Choose the `prsdb-AWSBackup-role-<environment>` IAM role, start the restore, and follow its progress under **Jobs** > **Restore jobs**.
+
+Restored objects are stored in S3 Standard with new version IDs and creation dates.
+Delete any bucket created for a restore once it is no longer needed, as it is not managed by Terraform.
 
 ## Creating a new scheduled task
 
