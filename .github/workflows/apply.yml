@@ -129,6 +129,8 @@ jobs:
       - name: Check for active NFT performance tests
         if: inputs.environment == 'nft'
         run: bash scripts/check-nft-workflows.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Terraform init
         run: terraform init -input=false

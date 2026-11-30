@@ -36,6 +36,8 @@ jobs:
       - name: Check for active NFT performance tests
         if: inputs.environment == 'nft' && github.repository == 'communitiesuk/prsdb-infra'
         run: bash scripts/check-nft-workflows.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4

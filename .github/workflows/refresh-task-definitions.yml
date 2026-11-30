@@ -66,6 +66,8 @@ jobs:
       - name: Check for active NFT performance tests
         if: inputs.environment == 'nft' && github.repository == 'communitiesuk/prsdb-infra'
         run: bash scripts/check-nft-workflows.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Refresh One Login simulator service
         run: |

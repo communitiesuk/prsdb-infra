@@ -28,7 +28,7 @@ function run(extra = {}) {
   const calls = path.join(dir, "calls");
   const result = spawnSync("bash", [script], {
     encoding: "utf8",
-    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, CALLS: calls, ...extra },
+    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, CALLS: calls, GH_TOKEN: "test-token", ...extra },
   });
   return { result, calls: fs.existsSync(calls) ? fs.readFileSync(calls, "utf8") : "" };
 }
@@ -40,7 +40,13 @@ test("checks every active status against the public performance workflow", () =>
     expect(calls).toContain(`status=${status}`);
   }
   expect(calls).toContain("repos/communitiesuk/prsdb-webapp/actions/workflows/run-performance-tests.yml/runs");
-  expect(calls).not.toMatch(/authorization|token/i);
+  expect(calls.match(/Authorization: Bearer test-token/g)).toHaveLength(5);
+});
+
+test("fails explicitly when the workflow token is missing", () => {
+  const { result } = run({ GH_TOKEN: "" });
+  expect(result.status).not.toBe(0);
+  expect(result.stderr).toContain("GH_TOKEN is required");
 });
 
 test.each(["queued", "in_progress", "waiting", "requested", "pending"])(
@@ -73,6 +79,7 @@ test.each([
     ? "inputs.environment == 'nft'"
     : "inputs.environment == 'nft' && github.repository == 'communitiesuk/prsdb-infra'";
   expect(steps[check].if).toBe(expectedCondition);
+  expect(steps[check].env.GH_TOKEN).toBe("${{ github.token }}");
 });
 
 test("shared ECS workflow only checks performance runs for infra-initiated NFT deployments", () => {
