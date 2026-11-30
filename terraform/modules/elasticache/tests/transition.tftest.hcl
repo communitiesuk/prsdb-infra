@@ -19,7 +19,7 @@ mock_provider "aws" {
 
 variables {
   environment_name               = "integration"
-  redis_password                 = "test-password-123456" # pragma: allowlist secret
+  redis_password                 = "dummy-password-for-mock-tests-only" # pragma: allowlist secret
   highly_available               = false
   node_type                      = "cache.t4g.micro"
   redis_port                     = 6379
