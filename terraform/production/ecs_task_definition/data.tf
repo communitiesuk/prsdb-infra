@@ -46,10 +46,6 @@ data "aws_ssm_parameter" "redis_port" {
   name = "${local.environment_name}-prsdb-redis-port"
 }
 
-data "aws_ssm_parameter" "redis_username" {
-  name = "${local.environment_name}-prsdb-redis-username"
-}
-
 # CloudWatch metric dimension identifiers read by the System Operator dashboard.
 data "aws_ssm_parameter" "ecs_cluster_name" {
   name = "${local.environment_name}-prsdb-ecs-cluster-name"
@@ -101,6 +97,10 @@ data "aws_secretsmanager_secret" "plausible_api_key" {
 
 data "aws_secretsmanager_secret" "gov_uk_pay_api_key" {
   name = "tf-${local.environment_name}-prsdb-gov-uk-pay-api-key"
+}
+
+data "aws_secretsmanager_secret" "gov_uk_pay_moto_api_key" {
+  name = "tf-${local.environment_name}-prsdb-gov-uk-pay-moto-api-key"
 }
 
 data "aws_ssm_parameter" "quarantine_bucket" {

@@ -192,6 +192,24 @@ The terraform will applied when your PR is merged.
 
 If there are problems, it may be necessary to make updates manually from the terminal using `terrform apply`, but we should aim to apply terraform via the git pipeline where possible.
 
+### Webapp service scaling
+
+Production and NFT webapp services use CPU target tracking. NFT's minimum, maximum and CPU target are configurable with `webapp_scaling_min_capacity`, `webapp_scaling_max_capacity` and `webapp_scaling_cpu_target`. Production's maximum of 15 is provisional: rerun the performance load test and review the result before applying to Production.
+
+The shared webapp service ignores changes to `desired_count` in all environments, including Integration and Test, so Terraform does not reconcile their webapp desired counts. Terraform continues to manage the async worker's desired count.
+
+Production has paired one-time Europe/London actions around the dates in `regional_deadlines`, which defaults to the 2027 regional registration deadlines. These raise the minimum to 6 at 07:00 the day before each deadline and restore it to 2 at 01:00 the day after. Terraform deliberately ignores changes to the Production minimum so an apply during a deadline window does not undo the schedule; change the minimum explicitly if an operational correction is required. The running-below-minimum alarm uses the configured baseline minimum of 2, not the temporarily raised minimum during these windows.
+
+The shared ECS task module sets the container stop timeout for webapp and worker tasks. The `ecs_task_definition` directories are separate Terraform roots and states for integration, test, NFT and Production: review and deploy their plans separately from the environment infrastructure plans.
+
+### Redis to Valkey transition
+
+The Valkey Serverless cache is staged alongside the existing Redis replication group. The application parameters and task definitions still point to Redis; this change does not perform a cutover. The staged cache incurs additional cost. Before deployment, review usage and cost and agree the environment's `valkey_usage_limits` (storage in GB and ECPU per second) and `valkey_alarm_thresholds` (bytes and ECPU per minute); unset limits leave scaling uncapped and unset thresholds disable the usage alarms.
+
+Do not switch the application endpoint until the deployed webapp's TLS, authentication, cluster client configuration and Spring Session login/session-ID rotation have been verified against a compatible cache, and a migration or maintenance-window strategy has been agreed. Spring Session may rename a persisted session key when the ID rotates; a cross-slot rename can fail on Serverless. The webapp's standalone Redis tests do not establish that this works. Retaining Redis alone does not share sessions between the two caches: mixed task revisions can lead to reauthentication or failed requests.
+
+The future cutover must separately plan and apply the environment and task-definition states, roll out and verify ECS tasks, and retain the old Redis endpoint and credentials for rollback. Validate the proposed sequence in a non-production environment before production. Removing the legacy Redis replication group, subnet group and slow-log group belongs in a follow-up after the transition and retention review. The log group has `prevent_destroy`; deleting it and its encryption key requires an explicit retention/export decision and removal of that protection.
+
 ### Running tests
 We have javascript testing setup, initially this is for testing cloudfront functions.
 
@@ -332,6 +350,37 @@ URLs and IP addresses can contain sensitive information; access remains governed
 
 Load balancer access logging is best-effort, not a complete audit trail of every request, and an empty log group can also mean there has been no traffic.
 See [Access logs for your Application Load Balancer](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-access-logs.html) and [CloudWatch Logs for your Application Load Balancer](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-cloudwatch-logs.html) for the logged fields and delivery details.
+
+## Safe bucket backups
+
+AWS Backup backs up the safe bucket, which holds uploaded files that have passed virus scanning (`prsdb-uploaded-files-<environment>`), to the `prsdb-backup-vault-<environment>` backup vault in `eu-west-2`.
+A continuous backup lets the bucket be restored to any point in time within the retention period: 35 days in production and 7 days in integration, test, and NFT.
+Objects that have been in a backup vault for 60 days move to AWS Backup's lower-cost storage tier.
+
+The backups are configured by the `backup` module and can be switched off per environment with `point_in_time_recovery_enabled` in `terraform/<environment>/main.tf`.
+Switching them off stops new backups; existing recovery points are kept until they expire.
+The backup vault's access policy stops anyone deleting recovery points or shortening their retention, so they are only removed when they expire.
+Changing `backup_retention_days` stops the current continuous backup and starts a new full one, which also triggers the `<environment>-backup-failure` alarm once.
+
+Continuous backups need the bucket's Amazon EventBridge notifications to stay on; if they are turned off, backups stop without any job failing.
+Two non-critical alarms watch the backups:
+- `<environment>-backup-failure`: a backup job failed or completed with issues, or a continuous backup stopped
+- `s3-backup-at-risk-<environment>`: a backup vault, plan, selection or recovery point was deleted, a backup vault's access policy was changed or deleted, a backup vault KMS key was disabled or scheduled for deletion (except in NFT, where CloudTrail does not log KMS events), or the safe bucket's notification settings changed
+
+Terraform changes that delete a backup plan or selection, or change the vault's access policy or the bucket's notifications, also trigger these alarms once.
+
+### Restoring the safe bucket
+
+1. In the AWS Backup console in `eu-west-2`, open **Protected resources** and select `arn:aws:s3:::prsdb-uploaded-files-<environment>`.
+2. Select the continuous recovery point, choose **Restore**, and pick the date and time to restore to.
+3. Restore the whole bucket, or up to 5 specific objects or prefixes.
+4. Restore to a new bucket, then copy the objects you need into the safe bucket. Restores never overwrite or delete objects, and any destination bucket must have versioning enabled.
+5. Leave **Restore ACLs** off: the bucket enforces bucket owner object ownership, so it does not use ACLs.
+6. For encryption, choose the `alias/uploaded-files-encryption-<environment>` KMS key.
+7. Choose the `prsdb-AWSBackup-role-<environment>` IAM role, start the restore, and follow its progress under **Jobs** > **Restore jobs**.
+
+Restored objects are stored in S3 Standard with new version IDs and creation dates.
+Delete any bucket created for a restore once it is no longer needed, as it is not managed by Terraform.
 
 ## Creating a new scheduled task
 

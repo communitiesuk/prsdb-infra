@@ -1,3 +1,21 @@
+variable "valkey_usage_limits" {
+  description = "Serverless maximum storage in GB and ECPU per second, set after usage and cost review."
+  type = object({
+    storage_gb      = number
+    ecpu_per_second = number
+  })
+  default = null
+}
+
+variable "valkey_alarm_thresholds" {
+  description = "Agreed Serverless cache size in bytes and per-minute ECPU alarm thresholds."
+  type = object({
+    bytes       = number
+    ecpu_minute = number
+  })
+  default = null
+}
+
 variable "ssl_certs_created" {
   description = "Indicates whether ssl certificates have already been manually created"
   type        = bool

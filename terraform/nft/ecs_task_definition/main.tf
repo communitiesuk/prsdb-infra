@@ -80,18 +80,6 @@ locals {
       value = data.aws_ssm_parameter.redis_cluster_id.value
     },
     {
-      name  = "CLOUDWATCH_ELASTICACHE_METRIC"
-      value = "ElastiCacheProcessingUnits"
-    },
-    {
-      name  = "CLOUDWATCH_ELASTICACHE_DIMENSION"
-      value = "clusterId"
-    },
-    {
-      name  = "CLOUDWATCH_ELASTICACHE_STATISTIC"
-      value = "SUM"
-    },
-    {
       name  = "CLOUDFRONT_DISTRIBUTION_ID"
       value = data.aws_ssm_parameter.cloudfront_distribution_id.value
     },
@@ -157,10 +145,6 @@ locals {
     {
       name  = "ELASTICACHE_PORT"
       value = data.aws_ssm_parameter.redis_port.value
-    },
-    {
-      name  = "ELASTICACHE_USERNAME"
-      value = data.aws_ssm_parameter.redis_username.value
     },
     {
       name  = "EPC_REGISTER_CLIENT_ID"
@@ -244,6 +228,10 @@ locals {
     {
       name      = "GOV_UK_PAY_API_KEY"
       valueFrom = data.aws_secretsmanager_secret.gov_uk_pay_api_key.arn
+    },
+    {
+      name      = "GOV_UK_PAY_MOTO_API_KEY"
+      valueFrom = data.aws_secretsmanager_secret.gov_uk_pay_moto_api_key.arn
     },
   ]
   os_api_secrets = [

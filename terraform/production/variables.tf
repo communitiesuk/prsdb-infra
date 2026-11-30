@@ -1,3 +1,21 @@
+variable "valkey_usage_limits" {
+  description = "Serverless maximum storage in GB and ECPU per second, set after usage and cost review."
+  type = object({
+    storage_gb      = number
+    ecpu_per_second = number
+  })
+  default = null
+}
+
+variable "valkey_alarm_thresholds" {
+  description = "Agreed Serverless cache size in bytes and per-minute ECPU alarm thresholds."
+  type = object({
+    bytes       = number
+    ecpu_minute = number
+  })
+  default = null
+}
+
 variable "ssl_certs_created" {
   description = "Indicates whether ssl certificates have already been manually created"
   type        = bool
@@ -8,6 +26,29 @@ variable "task_definition_created" {
   description = "Indicates whether the initial task definition has been created"
   type        = bool
   default     = true
+}
+
+variable "regional_deadlines" {
+  description = "Registration deadline dates by region, in YYYY-MM-DD format"
+  type        = map(string)
+  default = {
+    west_midlands        = "2027-03-14"
+    east_of_england      = "2027-04-14"
+    east_midlands        = "2027-05-14"
+    south_east           = "2027-06-14"
+    yorkshire_and_humber = "2027-07-14"
+    north_west           = "2027-08-14"
+    north_east           = "2027-09-14"
+    london               = "2027-10-14"
+    south_west           = "2027-11-14"
+  }
+  validation {
+    condition = alltrue([
+      for date in values(var.regional_deadlines) :
+      can(regex("^\\d{4}-\\d{2}-\\d{2}$", date)) && can(formatdate("YYYY-MM-DD", "${date}T00:00:00Z"))
+    ])
+    error_message = "Regional deadlines must be valid dates in YYYY-MM-DD format."
+  }
 }
 
 variable "critical_alarm_email_address" {

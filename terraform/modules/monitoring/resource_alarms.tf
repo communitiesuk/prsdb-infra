@@ -1,3 +1,45 @@
+resource "aws_cloudwatch_metric_alarm" "webapp_at_max_capacity" {
+  count               = var.webapp_scaling_max_capacity == null ? 0 : 1
+  alarm_name          = "${var.ecs_service_name}-at-max-capacity"
+  alarm_description   = "Webapp desired task count has been at maximum for over 10 minutes"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  metric_name         = "DesiredTaskCount"
+  namespace           = "ECS/ContainerInsights"
+  evaluation_periods  = 11
+  period              = 60
+  threshold           = var.webapp_scaling_max_capacity
+  statistic           = "Minimum"
+  treat_missing_data  = "missing"
+
+  dimensions = {
+    ClusterName = var.ecs_cluster_name
+    ServiceName = var.ecs_service_name
+  }
+
+  alarm_actions = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "webapp_running_below_minimum" {
+  count               = var.webapp_scaling_min_capacity == null ? 0 : 1
+  alarm_name          = "${var.ecs_service_name}-running-below-minimum"
+  alarm_description   = "Webapp running task count has been below the configured minimum for 5 minutes"
+  comparison_operator = "LessThanThreshold"
+  metric_name         = "RunningTaskCount"
+  namespace           = "ECS/ContainerInsights"
+  evaluation_periods  = 5
+  period              = 60
+  threshold           = var.webapp_scaling_min_capacity
+  statistic           = "Minimum"
+  treat_missing_data  = "breaching"
+
+  dimensions = {
+    ClusterName = var.ecs_cluster_name
+    ServiceName = var.ecs_service_name
+  }
+
+  alarm_actions = [aws_sns_topic.critical_alarm_sns_topic.arn]
+}
+
 resource "aws_cloudwatch_metric_alarm" "ecs_cpu_usage" {
   alarm_name          = "${var.ecs_service_name}-cpu-usage"
   alarm_description   = "ECS CPU utilization has been >90% for over a minute"
@@ -97,6 +139,50 @@ resource "aws_cloudwatch_metric_alarm" "rds_storage" {
   ]
 }
 
+resource "aws_cloudwatch_metric_alarm" "elasticache_cpu_usage" {
+  for_each = var.elasticache_cluster_ids
+
+  alarm_name          = "${each.value}-cpu-usage"
+  alarm_description   = "ElastiCache CPU utilization has been >90% for over a minute"
+  comparison_operator = "GreaterThanThreshold"
+  metric_name         = "CPUUtilization"
+  namespace           = "AWS/ElastiCache"
+  evaluation_periods  = 1
+  period              = 60
+  threshold           = 90
+  statistic           = "Average"
+
+  dimensions = {
+    CacheClusterId = each.value
+  }
+
+  alarm_actions = [
+    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+  ]
+}
+
+resource "aws_cloudwatch_metric_alarm" "elasticache_memory_usage" {
+  for_each = var.elasticache_cluster_ids
+
+  alarm_name          = "${each.value}-memory-usage"
+  alarm_description   = "ElastiCache memory usage has been >90% for over a minute"
+  comparison_operator = "GreaterThanThreshold"
+  metric_name         = "DatabaseMemoryUsagePercentage"
+  namespace           = "AWS/ElastiCache"
+  evaluation_periods  = 1
+  period              = 60
+  threshold           = 90
+  statistic           = "Average"
+
+  dimensions = {
+    CacheClusterId = each.value
+  }
+
+  alarm_actions = [
+    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+  ]
+}
+
 resource "aws_cloudwatch_metric_alarm" "elasticache_throttled_commands" {
   for_each = var.elasticache_serverless_cache_names
 
@@ -118,6 +204,40 @@ resource "aws_cloudwatch_metric_alarm" "elasticache_throttled_commands" {
   alarm_actions = [
     aws_sns_topic.non_critical_alarm_sns_topic.arn,
   ]
+}
+
+resource "aws_cloudwatch_metric_alarm" "elasticache_cache_bytes" {
+  for_each = var.elasticache_serverless_alarm_thresholds == null ? toset([]) : var.elasticache_serverless_cache_names
+
+  alarm_name          = "${each.value}-cache-bytes"
+  alarm_description   = "ElastiCache Serverless data storage exceeds the configured threshold"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  metric_name         = "BytesUsedForCache"
+  namespace           = "AWS/ElastiCache"
+  evaluation_periods  = 1
+  period              = 60
+  threshold           = var.elasticache_serverless_alarm_thresholds.bytes
+  statistic           = "Maximum"
+  treat_missing_data  = "notBreaching"
+  dimensions          = { clusterId = each.value }
+  alarm_actions       = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "elasticache_ecpu" {
+  for_each = var.elasticache_serverless_alarm_thresholds == null ? toset([]) : var.elasticache_serverless_cache_names
+
+  alarm_name          = "${each.value}-ecpu"
+  alarm_description   = "ElastiCache Serverless ECPU consumption exceeds the configured per-minute threshold"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  metric_name         = "ElastiCacheProcessingUnits"
+  namespace           = "AWS/ElastiCache"
+  evaluation_periods  = 1
+  period              = 60
+  threshold           = var.elasticache_serverless_alarm_thresholds.ecpu_minute
+  statistic           = "Sum"
+  treat_missing_data  = "notBreaching"
+  dimensions          = { clusterId = each.value }
+  alarm_actions       = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
 }
 
 resource "aws_cloudwatch_metric_alarm" "alb_5xx_errors" {
