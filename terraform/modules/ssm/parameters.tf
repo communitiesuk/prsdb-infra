@@ -110,16 +110,6 @@ resource "aws_ssm_parameter" "encoded_client_id" {
   }
 }
 
-resource "aws_ssm_parameter" "encoded_token_uri" {
-  name  = "${var.environment_name}-prsdb-encoded-token-uri"
-  type  = "String"
-  value = "default_to_be_set_manually" # To be set manually on AWS
-
-  lifecycle {
-    ignore_changes = [value]
-  }
-}
-
 resource "aws_ssm_parameter" "encoded_base_url" {
   name  = "${var.environment_name}-prsdb-encoded-base-url"
   type  = "String"

@@ -146,10 +146,6 @@ locals {
       value = data.aws_ssm_parameter.encoded_client_id.value
     },
     {
-      name  = "ENCODED_TOKEN_URI"
-      value = data.aws_ssm_parameter.encoded_token_uri.value
-    },
-    {
       name  = "ENCODED_BASE_URL"
       value = data.aws_ssm_parameter.encoded_base_url.value
     },

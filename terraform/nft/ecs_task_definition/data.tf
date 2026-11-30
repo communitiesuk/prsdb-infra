@@ -158,10 +158,6 @@ data "aws_ssm_parameter" "encoded_client_id" {
   name = "${local.environment_name}-prsdb-encoded-client-id"
 }
 
-data "aws_ssm_parameter" "encoded_token_uri" {
-  name = "${local.environment_name}-prsdb-encoded-token-uri"
-}
-
 data "aws_ssm_parameter" "encoded_base_url" {
   name = "${local.environment_name}-prsdb-encoded-base-url"
 }
