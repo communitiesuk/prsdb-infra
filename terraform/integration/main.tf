@@ -4,7 +4,7 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~>5.0"
+      version = "~> 6.24"
     }
   }
 
@@ -24,6 +24,11 @@ provider "aws" {
 provider "aws" {
   alias  = "us-east-1"
   region = "us-east-1"
+}
+
+provider "aws" {
+  alias  = "eu-west-1"
+  region = "eu-west-1"
 }
 
 locals {
@@ -98,6 +103,10 @@ module "frontdoor" {
     "13.126.5.12/32",
     "3.7.157.159/32",
     "3.7.173.162/32",
+    # AWS Continuum (eu-west-2)
+    "13.42.228.66/32",
+    "16.60.62.58/32",
+    "35.176.240.10/32",
   ]
   cloudwatch_log_expiration_days = local.cloudwatch_log_expiration_days
   use_aws_shield_advanced        = true
@@ -148,6 +157,12 @@ module "github_actions_access" {
   ecr_describe_images_policy_arn = module.ecr.describe_ecr_images_policy_arn
 }
 
+module "read_only_investigator" {
+  source = "../modules/read_only_investigator"
+
+  environment_name = local.environment_name
+}
+
 module "secrets" {
   source = "../modules/secrets"
 
@@ -178,17 +193,22 @@ module "bastion" {
 module "database" {
   source = "../modules/rds"
 
-  environment_name                = local.environment_name
-  database_password               = module.secrets.database_password.result
-  database_port                   = local.database_port
-  allocated_storage               = local.database_allocated_storage
-  backup_retention_period         = 7
-  db_subnet_group_name            = module.networking.db_subnet_group_name
-  instance_class                  = "db.t4g.small"
-  multi_az                        = local.multi_az
-  vpc_id                          = module.networking.vpc.id
-  webapp_task_execution_role_name = module.ecr.webapp_ecs_task_role_name
-  bastion_group_id                = module.bastion.security_group_id
+  providers = {
+    aws.eu-west-1 = aws.eu-west-1
+  }
+
+  environment_name                        = local.environment_name
+  database_password                       = module.secrets.database_password.result
+  database_port                           = local.database_port
+  allocated_storage                       = local.database_allocated_storage
+  backup_retention_period                 = 7
+  db_subnet_group_name                    = module.networking.db_subnet_group_name
+  instance_class                          = "db.t4g.small"
+  multi_az                                = local.multi_az
+  vpc_id                                  = module.networking.vpc.id
+  webapp_task_execution_role_name         = module.ecr.webapp_ecs_task_role_name
+  bastion_group_id                        = module.bastion.security_group_id
+  cross_region_backup_replication_enabled = true
 }
 
 module "redis" {
@@ -232,6 +252,16 @@ module "file_upload" {
   critical_alarm_sns_topic_arn     = module.monitoring.critical_alarm_sns_topic_arn
 }
 
+module "backup" {
+  source = "../modules/backup"
+
+  environment_name                 = local.environment_name
+  s3_bucket_arns                   = [module.file_upload.safe_bucket_arn]
+  backup_retention_days            = 7
+  point_in_time_recovery_enabled   = true
+  non_critical_alarm_sns_topic_arn = module.monitoring.non_critical_alarm_sns_topic_arn
+}
+
 module "monitoring" {
   source = "../modules/monitoring"
 
@@ -251,8 +281,12 @@ module "monitoring" {
   elasticache_cluster_ids          = toset(module.redis.redis_cluster_ids)
   database_allocated_storage       = local.database_allocated_storage
   database_identifier              = module.database.database_identifier
+  backup_replication_kms_key_arn   = module.database.backup_replication_kms_key_arn
   webapp_ecs_task_role_name        = module.ecr.webapp_ecs_task_role_name
   enable_kms_cloudtrail_events     = var.enable_kms_cloudtrail_events
+  backup_vault_kms_key_arns        = module.backup.backup_vault_kms_key_arns
+  backup_role_arn                  = module.backup.backup_role_arn
+  backed_up_s3_bucket_names        = [module.file_upload.safe_bucket_name]
 }
 
 module "email_queue" {
