@@ -42,10 +42,10 @@ variable "database_allocated_storage" {
   type        = number
 }
 
-variable "database_storage_autoscaling_enabled" {
-  description = "Whether to alert when the RDS storage autoscaling ceiling is approached."
-  type        = bool
-  default     = false
+variable "database_max_allocated_storage" {
+  description = "Maximum RDS storage in GiB, or null when autoscaling is disabled."
+  type        = number
+  default     = null
 }
 
 variable "backup_replication_kms_key_arn" {

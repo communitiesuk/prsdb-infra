@@ -1,5 +1,9 @@
+locals {
+  database_storage_autoscaling_enabled = var.database_max_allocated_storage != null ? var.database_max_allocated_storage > var.database_allocated_storage : false
+}
+
 resource "aws_cloudwatch_event_rule" "rds_storage_ceiling" {
-  count       = var.database_storage_autoscaling_enabled ? 1 : 0
+  count       = local.database_storage_autoscaling_enabled ? 1 : 0
   name        = "${var.environment_name}-rds-storage-ceiling"
   description = "Alert when RDS storage approaches its autoscaling ceiling"
 
@@ -14,7 +18,7 @@ resource "aws_cloudwatch_event_rule" "rds_storage_ceiling" {
 }
 
 data "aws_iam_policy_document" "rds_storage_event_assume_role" {
-  count = var.database_storage_autoscaling_enabled ? 1 : 0
+  count = local.database_storage_autoscaling_enabled ? 1 : 0
   statement {
     actions = ["sts:AssumeRole"]
     principals {
@@ -25,13 +29,13 @@ data "aws_iam_policy_document" "rds_storage_event_assume_role" {
 }
 
 resource "aws_iam_role" "rds_storage_event" {
-  count              = var.database_storage_autoscaling_enabled ? 1 : 0
+  count              = local.database_storage_autoscaling_enabled ? 1 : 0
   name               = "${var.environment_name}-rds-storage-ceiling-event"
   assume_role_policy = data.aws_iam_policy_document.rds_storage_event_assume_role[0].json
 }
 
 data "aws_iam_policy_document" "rds_storage_event_publish" {
-  count = var.database_storage_autoscaling_enabled ? 1 : 0
+  count = local.database_storage_autoscaling_enabled ? 1 : 0
   statement {
     actions   = ["sns:Publish"]
     resources = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
@@ -39,14 +43,14 @@ data "aws_iam_policy_document" "rds_storage_event_publish" {
 }
 
 resource "aws_iam_role_policy" "rds_storage_event_publish" {
-  count  = var.database_storage_autoscaling_enabled ? 1 : 0
+  count  = local.database_storage_autoscaling_enabled ? 1 : 0
   name   = "publish-rds-storage-ceiling"
   role   = aws_iam_role.rds_storage_event[0].id
   policy = data.aws_iam_policy_document.rds_storage_event_publish[0].json
 }
 
 resource "aws_cloudwatch_event_target" "rds_storage_ceiling" {
-  count    = var.database_storage_autoscaling_enabled ? 1 : 0
+  count    = local.database_storage_autoscaling_enabled ? 1 : 0
   rule     = aws_cloudwatch_event_rule.rds_storage_ceiling[0].name
   arn      = aws_sns_topic.non_critical_alarm_sns_topic.arn
   role_arn = aws_iam_role.rds_storage_event[0].arn

@@ -337,22 +337,6 @@ data "aws_iam_policy_document" "performance_runner_access" {
   }
 
   statement {
-    effect = "Allow"
-    actions = [
-      "dynamodb:GetItem",
-      "dynamodb:PutItem",
-      "dynamodb:DeleteItem",
-    ]
-    resources = ["arn:aws:dynamodb:eu-west-2:${data.aws_caller_identity.current.account_id}:table/tfstate-lock-${var.environment_name}"]
-
-    condition {
-      test     = "ForAllValues:StringEquals"
-      variable = "dynamodb:LeadingKeys"
-      values   = ["nft-performance-operation"]
-    }
-  }
-
-  statement {
     effect    = "Allow"
     actions   = ["application-autoscaling:DescribeScalableTargets"]
     resources = ["*"]
