@@ -42,6 +42,11 @@ variable "database_allocated_storage" {
   type        = number
 }
 
+variable "backup_replication_kms_key_arn" {
+  description = "ARN of the KMS key encrypting cross-region replicated RDS automated backups"
+  type        = string
+}
+
 variable "elasticache_cluster_ids" {
   description = "IDs of ElastiCache clusters to create alarms for"
   type        = set(string)
@@ -71,4 +76,29 @@ variable "enable_kms_cloudtrail_events" {
   type        = bool
   description = "Whether to log KMS  events to CloudTrail"
   default     = true
+}
+variable "webapp_scaling_max_capacity" {
+  description = "Maximum webapp task count for scaling alarms, or null when autoscaling is disabled"
+  type        = number
+  default     = null
+}
+variable "webapp_scaling_min_capacity" {
+  description = "Configured minimum webapp task count for scaling alarms, or null when autoscaling is disabled"
+  type        = number
+  default     = null
+}
+
+variable "backup_vault_kms_key_arns" {
+  description = "ARNs of the KMS keys encrypting the AWS Backup vaults, to alarm when they are disabled or scheduled for deletion"
+  type        = list(string)
+}
+
+variable "backup_role_arn" {
+  description = "ARN of the AWS Backup role, whose own changes to the backed-up buckets' notification settings are expected"
+  type        = string
+}
+
+variable "backed_up_s3_bucket_names" {
+  description = "Names of the S3 buckets backed up by AWS Backup, to alarm when their notification settings change"
+  type        = list(string)
 }

@@ -4,7 +4,7 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~>5.0"
+      version = "~> 6.24"
     }
   }
 
@@ -229,6 +229,10 @@ locals {
       name      = "GOV_UK_PAY_API_KEY"
       valueFrom = data.aws_secretsmanager_secret.gov_uk_pay_api_key.arn
     },
+    {
+      name      = "GOV_UK_PAY_MOTO_API_KEY"
+      valueFrom = data.aws_secretsmanager_secret.gov_uk_pay_moto_api_key.arn
+    },
   ]
   os_api_secrets = [
     {
@@ -337,6 +341,8 @@ module "nft_seed" {
   database_username            = data.aws_ssm_parameter.database_username.value
   database_password_secret_arn = data.aws_secretsmanager_secret.database_password.arn
   epc_certificate_base_url     = data.aws_ssm_parameter.epc_certificate_base_url.value
+  # Coordinate NFT schedule additions with the webapp's separate fail-closed inventory and its tests.
+  scheduled_task_names = keys(local.scheduled_tasks)
 }
 
 module "one_login_simulator" {
