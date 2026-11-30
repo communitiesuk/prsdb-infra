@@ -142,6 +142,14 @@ locals {
       value = data.aws_ssm_parameter.epc_certificate_base_url.value
     },
     {
+      name  = "ENCODED_CLIENT_ID"
+      value = data.aws_ssm_parameter.encoded_client_id.value
+    },
+    {
+      name  = "ENCODED_BASE_URL"
+      value = data.aws_ssm_parameter.encoded_base_url.value
+    },
+    {
       name  = "PLAUSIBLE_SITE_ID"
       value = data.aws_ssm_parameter.plausible_site_id.value
     },
@@ -227,6 +235,10 @@ locals {
     {
       name      = "EPC_REGISTER_CLIENT_SECRET"
       valueFrom = data.aws_secretsmanager_secret.epc_client_secret.arn
+    },
+    {
+      name      = "ENCODED_CLIENT_SECRET"
+      valueFrom = data.aws_secretsmanager_secret.encoded_client_secret.arn
     },
     {
       name      = "INTERNAL_ACCESS_CLIENT_SECRET"
