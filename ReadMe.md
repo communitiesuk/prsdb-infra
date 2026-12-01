@@ -122,6 +122,30 @@ For setting up environments to be able to run a terraform plan, you'll need to d
 
 Place this in your relevant pre-production terraform folder. We do not apply terraform directly on Prod.
 
+### NFT infrastructure and performance tests
+
+NFT infrastructure workflows check for active performance-test workflows, and
+performance tests check for active NFT apply and deploy workflows. These checks
+are not atomic: concurrent starts can still overlap. Local applies and direct
+AWS changes are not covered, so coordinate them with the test and deployment
+owners before making changes.
+
+The infrastructure checks use the workflow's `GITHUB_TOKEN` to read public
+workflow status, avoiding anonymous API rate limits. They fail closed if the
+token is unavailable, the API is unavailable, or the response is invalid.
+
+After an unsuccessful or interrupted performance run, inspect its private
+recovery checkpoints and verify the database, services and maintenance
+schedules before any NFT operation. The workflow checks do not prevent a new
+operation after a failed run ends. See the webapp performance-test recovery
+instructions; do not remove Terraform state locks as part of this procedure.
+
+Terraform configures production and NFT RDS with 100 GiB gp3 and a 500 GiB
+autoscaling ceiling.
+Storage cannot be reduced in place. The free-space alarm uses 10% of the initial
+allocation, not the current autoscaled size; an RDS event warns when the ceiling
+is approached.
+
 ## Accessing deployed infrastructure
 
 ### Connecting to the database
