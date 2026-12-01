@@ -7,13 +7,14 @@ locals {
 }
 
 resource "aws_elasticache_replication_group" "main" {
-  at_rest_encryption_enabled  = true
-  auth_token                  = var.redis_password
-  auth_token_update_strategy  = "ROTATE"
-  auto_minor_version_upgrade  = true
-  automatic_failover_enabled  = var.highly_available ? true : false
-  description                 = "Redis replication group, consisting of a single node, or a primary node and a replica."
-  engine                      = "redis"
+  at_rest_encryption_enabled = true
+  auth_token                 = var.redis_password
+  auth_token_update_strategy = "ROTATE"
+  auto_minor_version_upgrade = true
+  automatic_failover_enabled = var.highly_available ? true : false
+  description                = "Redis replication group, consisting of a single node, or a primary node and a replica."
+  engine                     = "redis"
+  # Pin the major and minor version; the provider reports the running patch as engine_version_actual.
   engine_version              = "7.1"
   final_snapshot_identifier   = "${var.environment_name}-database-final-snapshot"
   maintenance_window          = var.maintenance_window
@@ -67,17 +68,4 @@ resource "aws_elasticache_serverless_cache" "main" {
   user_group_id            = aws_elasticache_user_group.webapp.user_group_id
   snapshot_retention_limit = var.snapshot_retention_limit
   daily_snapshot_time      = "02:30"
-
-  dynamic "cache_usage_limits" {
-    for_each = var.serverless_usage_limits == null ? [] : [var.serverless_usage_limits]
-    content {
-      data_storage {
-        maximum = cache_usage_limits.value.storage_gb
-        unit    = "GB"
-      }
-      ecpu_per_second {
-        maximum = cache_usage_limits.value.ecpu_per_second
-      }
-    }
-  }
 }

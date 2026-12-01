@@ -1,12 +1,3 @@
-variable "valkey_usage_limits" {
-  description = "Serverless maximum storage in GB and ECPU per second, set after usage and cost review."
-  type = object({
-    storage_gb      = number
-    ecpu_per_second = number
-  })
-  default = null
-}
-
 variable "valkey_alarm_thresholds" {
   description = "Provisional Serverless warning thresholds in bytes and ECPUs per minute; review after representative usage."
   type = object({

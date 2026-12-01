@@ -221,7 +221,6 @@ module "redis" {
   redis_port                     = local.redis_port
   redis_subnet_group_name        = module.networking.redis_subnet_group_name
   redis_subnet_ids               = module.networking.isolated_subnets[*].id
-  serverless_usage_limits        = var.valkey_usage_limits
   snapshot_retention_limit       = 7
   vpc_id                         = module.networking.vpc.id
   cloudwatch_log_expiration_days = local.cloudwatch_log_expiration_days
