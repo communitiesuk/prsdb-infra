@@ -9,6 +9,32 @@ permissions:
   contents: read
 
 jobs:
+  check-cross-repo-token:
+    name: Test cross-repository workflow access
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check authenticated API response
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status=$(curl -q --silent --show-error --proto '=https' --connect-timeout 10 --max-time 30 \
+            --output "$RUNNER_TEMP/workflow-response.json" \
+            --dump-header "$RUNNER_TEMP/workflow-headers.txt" \
+            --write-out '%{http_code}' \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            'https://api.github.com/repos/communitiesuk/prsdb-webapp/actions/workflows/run-performance-tests.yml/runs?status=in_progress&per_page=1')
+          echo "HTTP status: $status"
+          grep -iE '^x-ratelimit-(limit|remaining):' "$RUNNER_TEMP/workflow-headers.txt"
+          test "$status" = 200
+          jq -e 'type == "object" and (.total_count | type == "number") and (.workflow_runs | type == "array")' "$RUNNER_TEMP/workflow-response.json"
+      - name: Run NFT workflow guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/check-nft-workflows.sh
+
   check-and-plan:
     name: Check and Plan
     uses: ./.github/workflows/check-and-plan.yml
