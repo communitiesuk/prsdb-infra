@@ -252,10 +252,15 @@ module "file_upload" {
 module "backup" {
   source = "../modules/backup"
 
+  providers = {
+    aws.eu-west-1 = aws.eu-west-1
+  }
+
   environment_name                 = local.environment_name
   s3_bucket_arns                   = [module.file_upload.safe_bucket_arn]
   backup_retention_days            = 7
   point_in_time_recovery_enabled   = true
+  cross_region_copy_enabled        = true
   non_critical_alarm_sns_topic_arn = module.monitoring.non_critical_alarm_sns_topic_arn
 }
 

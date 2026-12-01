@@ -26,6 +26,11 @@ variable "point_in_time_recovery_enabled" {
   type        = bool
 }
 
+variable "cross_region_copy_enabled" {
+  description = "Whether to take daily snapshots of the S3 buckets and copy them to eu-west-1. Turning this off keeps existing snapshots and copies until they expire"
+  type        = bool
+}
+
 variable "non_critical_alarm_sns_topic_arn" {
   description = "ARN of the SNS topic that non-critical backup failure alarms notify, or null while the environment's monitoring has not been created"
   type        = string
