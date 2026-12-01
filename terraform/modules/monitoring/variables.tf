@@ -42,6 +42,12 @@ variable "database_allocated_storage" {
   type        = number
 }
 
+variable "database_max_allocated_storage" {
+  description = "Maximum RDS storage in GiB, or null when autoscaling is disabled."
+  type        = number
+  default     = null
+}
+
 variable "backup_replication_kms_key_arn" {
   description = "ARN of the KMS key encrypting cross-region replicated RDS automated backups"
   type        = string

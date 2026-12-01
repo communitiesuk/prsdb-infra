@@ -43,7 +43,8 @@ locals {
   load_balancer_domain_name = "lb.register-rental-property.communities.gov.uk"
 
   cloudwatch_log_expiration_days = 365
-  database_allocated_storage     = 50
+  database_allocated_storage     = 100
+  database_max_allocated_storage = 500
 
   scheduled_tasks = jsondecode(file("${path.module}/scheduled_tasks.json"))
 
@@ -198,9 +199,10 @@ module "database" {
   database_password                       = module.secrets.database_password.result
   database_port                           = local.database_port
   allocated_storage                       = local.database_allocated_storage
+  max_allocated_storage                   = local.database_max_allocated_storage
   backup_retention_period                 = 35
   db_subnet_group_name                    = module.networking.db_subnet_group_name
-  instance_class                          = "db.t4g.small"
+  instance_class                          = "db.m8g.2xlarge"
   multi_az                                = local.multi_az
   vpc_id                                  = module.networking.vpc.id
   webapp_task_execution_role_name         = module.ecr.webapp_ecs_task_role_name
@@ -288,6 +290,7 @@ module "monitoring" {
   webapp_scaling_max_capacity      = local.webapp_scaling_max_capacity
   elasticache_cluster_ids          = toset(module.redis.redis_cluster_ids)
   database_allocated_storage       = local.database_allocated_storage
+  database_max_allocated_storage   = local.database_max_allocated_storage
   database_identifier              = module.database.database_identifier
   backup_replication_kms_key_arn   = module.database.backup_replication_kms_key_arn
   webapp_ecs_task_role_name        = module.ecr.webapp_ecs_task_role_name
