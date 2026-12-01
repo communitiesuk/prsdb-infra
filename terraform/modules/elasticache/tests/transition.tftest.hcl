@@ -15,6 +15,11 @@ mock_provider "aws" {
       member_clusters          = ["old-cache-001"]
     }
   }
+  mock_resource "aws_elasticache_serverless_cache" {
+    defaults = {
+      endpoint = [{ address = "valkey.example", port = 6379 }]
+    }
+  }
 }
 
 variables {
@@ -37,12 +42,17 @@ override_module {
   }
 }
 
-run "legacy_endpoint_remains_active" {
+run "legacy_endpoint_remains_available" {
   command = apply
 
   assert {
     condition     = aws_ssm_parameter.redis_url.value == "old-cache.example" && aws_ssm_parameter.redis_port.value == "6379"
-    error_message = "Task definitions must keep using the existing Redis endpoint and port before cutover."
+    error_message = "The existing Redis endpoint and port must remain available for rollback."
+  }
+
+  assert {
+    condition     = aws_ssm_parameter.valkey_endpoint.value == "valkey.example" && aws_ssm_parameter.valkey_port.value == "6379" && aws_ssm_parameter.valkey_username.value == "integration-prsdb-webapp" && aws_ssm_parameter.valkey_cache_name.value == "integration-prsdb-cache"
+    error_message = "The separate task-definition state must be able to read the Valkey connection and metric settings."
   }
 
   assert {

@@ -17,3 +17,27 @@ resource "aws_ssm_parameter" "redis_cluster_id" {
   type  = "String"
   value = sort(tolist(aws_elasticache_replication_group.main.member_clusters))[0]
 }
+
+resource "aws_ssm_parameter" "valkey_endpoint" {
+  name  = "${var.environment_name}-prsdb-valkey-endpoint"
+  type  = "String"
+  value = aws_elasticache_serverless_cache.main.endpoint[0].address
+}
+
+resource "aws_ssm_parameter" "valkey_port" {
+  name  = "${var.environment_name}-prsdb-valkey-port"
+  type  = "String"
+  value = aws_elasticache_serverless_cache.main.endpoint[0].port
+}
+
+resource "aws_ssm_parameter" "valkey_username" {
+  name  = "${var.environment_name}-prsdb-valkey-username"
+  type  = "String"
+  value = aws_elasticache_user.webapp.user_name
+}
+
+resource "aws_ssm_parameter" "valkey_cache_name" {
+  name  = "${var.environment_name}-prsdb-valkey-cache-name"
+  type  = "String"
+  value = aws_elasticache_serverless_cache.main.name
+}

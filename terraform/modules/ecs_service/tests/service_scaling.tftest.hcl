@@ -17,6 +17,16 @@ variables {
 
 run "initial_services" {
   command = apply
+
+  assert {
+    condition = (
+      aws_vpc_security_group_egress_rule.egress_to_redis.from_port == 6379 &&
+      aws_vpc_security_group_ingress_rule.webapp_to_redis_ingress.from_port == 6379 &&
+      aws_vpc_security_group_egress_rule.egress_to_valkey_reader.from_port == 6380 &&
+      aws_vpc_security_group_ingress_rule.webapp_to_valkey_reader_ingress.from_port == 6380
+    )
+    error_message = "Both the legacy Redis port and Valkey Serverless reader port must remain reachable."
+  }
 }
 
 run "only_worker_desired_count_is_managed" {
