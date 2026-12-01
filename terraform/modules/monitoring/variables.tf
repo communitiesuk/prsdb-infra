@@ -60,19 +60,17 @@ variable "elasticache_cluster_ids" {
 }
 
 variable "elasticache_serverless_alarm_thresholds" {
-  description = "Agreed cache size in bytes and per-minute ECPU alarm thresholds."
+  description = "Provisional warning thresholds in bytes and ECPUs per minute; review after representative usage."
   type = object({
     bytes       = number
     ecpu_minute = number
   })
-  default = null
-
   validation {
-    condition = var.elasticache_serverless_alarm_thresholds == null ? true : (
+    condition = var.elasticache_serverless_alarm_thresholds != null ? (
       var.elasticache_serverless_alarm_thresholds.bytes > 0 &&
       var.elasticache_serverless_alarm_thresholds.ecpu_minute > 0
-    )
-    error_message = "Serverless cache byte and ECPU alarm thresholds must be positive."
+    ) : false
+    error_message = "Serverless cache byte and ECPU alarm thresholds must be provided and positive."
   }
 }
 

@@ -33,6 +33,10 @@ variables {
   backup_vault_kms_key_arns          = []
   backup_role_arn                    = ""
   backed_up_s3_bucket_names          = []
+  elasticache_serverless_alarm_thresholds = {
+    bytes       = 150000000
+    ecpu_minute = 20000
+  }
 }
 
 run "legacy_and_throttling_alarms" {
@@ -44,28 +48,47 @@ run "legacy_and_throttling_alarms" {
   }
 
   assert {
-    condition     = length(aws_cloudwatch_metric_alarm.elasticache_cache_bytes) == 0 && length(aws_cloudwatch_metric_alarm.elasticache_ecpu) == 0
-    error_message = "Unagreed usage thresholds must not produce guessed alarms."
+    condition = (aws_cloudwatch_metric_alarm.elasticache_cache_bytes["integration-prsdb-cache"].dimensions["clusterId"] == "integration-prsdb-cache" &&
+      aws_cloudwatch_metric_alarm.elasticache_cache_bytes["integration-prsdb-cache"].threshold == 150000000 &&
+      aws_cloudwatch_metric_alarm.elasticache_cache_bytes["integration-prsdb-cache"].metric_name == "BytesUsedForCache" &&
+      aws_cloudwatch_metric_alarm.elasticache_cache_bytes["integration-prsdb-cache"].statistic == "Maximum" &&
+      aws_cloudwatch_metric_alarm.elasticache_cache_bytes["integration-prsdb-cache"].period == 60 &&
+      length(aws_cloudwatch_metric_alarm.elasticache_cache_bytes["integration-prsdb-cache"].alarm_actions) == 1
+    )
+    error_message = "The Serverless cache-size alarm must always use the provisional byte threshold and maximum statistic."
+  }
+
+  assert {
+    condition = (aws_cloudwatch_metric_alarm.elasticache_ecpu["integration-prsdb-cache"].dimensions["clusterId"] == "integration-prsdb-cache" &&
+      aws_cloudwatch_metric_alarm.elasticache_ecpu["integration-prsdb-cache"].threshold == 20000 &&
+      aws_cloudwatch_metric_alarm.elasticache_ecpu["integration-prsdb-cache"].metric_name == "ElastiCacheProcessingUnits" &&
+      aws_cloudwatch_metric_alarm.elasticache_ecpu["integration-prsdb-cache"].statistic == "Sum" &&
+      aws_cloudwatch_metric_alarm.elasticache_ecpu["integration-prsdb-cache"].period == 60 &&
+      length(aws_cloudwatch_metric_alarm.elasticache_ecpu["integration-prsdb-cache"].alarm_actions) == 1
+    )
+    error_message = "The Serverless ECPU alarm must always use the provisional per-minute threshold, sum statistic, and 60-second period."
   }
 }
 
-run "configured_usage_alarms" {
+run "invalid_usage_alarm_thresholds" {
   command = plan
 
   variables {
     elasticache_serverless_alarm_thresholds = {
-      bytes       = 8000000000
-      ecpu_minute = 480000
+      bytes       = 0
+      ecpu_minute = 20000
     }
   }
 
-  assert {
-    condition     = aws_cloudwatch_metric_alarm.elasticache_cache_bytes["integration-prsdb-cache"].metric_name == "BytesUsedForCache" && aws_cloudwatch_metric_alarm.elasticache_cache_bytes["integration-prsdb-cache"].threshold == 8000000000 && aws_cloudwatch_metric_alarm.elasticache_cache_bytes["integration-prsdb-cache"].statistic == "Maximum"
-    error_message = "The cache-size alarm must use the configured byte threshold and maximum statistic."
+  expect_failures = [var.elasticache_serverless_alarm_thresholds]
+}
+
+run "missing_usage_alarm_thresholds" {
+  command = plan
+
+  variables {
+    elasticache_serverless_alarm_thresholds = null
   }
 
-  assert {
-    condition     = aws_cloudwatch_metric_alarm.elasticache_ecpu["integration-prsdb-cache"].metric_name == "ElastiCacheProcessingUnits" && aws_cloudwatch_metric_alarm.elasticache_ecpu["integration-prsdb-cache"].threshold == 480000 && aws_cloudwatch_metric_alarm.elasticache_ecpu["integration-prsdb-cache"].statistic == "Sum" && aws_cloudwatch_metric_alarm.elasticache_ecpu["integration-prsdb-cache"].period == 60
-    error_message = "The ECPU alarm must use the configured per-minute threshold and sum statistic."
-  }
+  expect_failures = [var.elasticache_serverless_alarm_thresholds]
 }

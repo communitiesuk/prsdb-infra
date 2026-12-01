@@ -207,7 +207,7 @@ resource "aws_cloudwatch_metric_alarm" "elasticache_throttled_commands" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "elasticache_cache_bytes" {
-  for_each = var.elasticache_serverless_alarm_thresholds == null ? toset([]) : var.elasticache_serverless_cache_names
+  for_each = var.elasticache_serverless_cache_names
 
   alarm_name          = "${each.value}-cache-bytes"
   alarm_description   = "ElastiCache Serverless data storage exceeds the configured threshold"
@@ -224,7 +224,7 @@ resource "aws_cloudwatch_metric_alarm" "elasticache_cache_bytes" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "elasticache_ecpu" {
-  for_each = var.elasticache_serverless_alarm_thresholds == null ? toset([]) : var.elasticache_serverless_cache_names
+  for_each = var.elasticache_serverless_cache_names
 
   alarm_name          = "${each.value}-ecpu"
   alarm_description   = "ElastiCache Serverless ECPU consumption exceeds the configured per-minute threshold"
