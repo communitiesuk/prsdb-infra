@@ -190,14 +190,15 @@ module "database" {
 module "redis" {
   source = "../modules/elasticache"
 
-  environment_name               = local.environment_name
-  highly_available               = false
-  node_type                      = "<cache instance class>"
-  redis_password                 = module.secrets.redis_password.result
-  redis_port                     = local.redis_port
-  redis_subnet_group_name        = module.networking.redis_subnet_group_name
-  snapshot_retention_limit       = <number of snapshots to retain>
-  vpc_id                         = module.networking.vpc.id
+  environment_name         = local.environment_name
+  highly_available         = false
+  node_type                = "<cache instance class>"
+  redis_password           = module.secrets.redis_password.result
+  redis_port               = local.redis_port
+  redis_subnet_group_name  = module.networking.redis_subnet_group_name
+  redis_subnet_ids         = module.networking.isolated_subnets[*].id
+  snapshot_retention_limit = <number of snapshots to retain>
+  vpc_id                   = module.networking.vpc.id
   cloudwatch_log_expiration_days = local.cloudwatch_log_expiration_days
 }
 
@@ -210,7 +211,7 @@ module "ecs_service" {
   async_worker_task_desired_count = <number of async worker instances>
   application_port                = local.application_port
   database_port                   = local.database_port
-  redis_port                      = local.redis_port
+  redis_port                      = module.redis.redis_port
   lb_target_group_arn             = module.frontdoor.load_balancer.target_group_arn
   lb_security_group_id            = module.frontdoor.load_balancer.security_group_id
   db_security_group_id            = module.database.rds_security_group_id
@@ -253,6 +254,8 @@ module "monitoring" {
     aws.us-east-1 = aws.us-east-1
   }
 
+  elasticache_serverless_cache_names = toset([module.redis.serverless_cache_name])
+  elasticache_serverless_alarm_thresholds = var.valkey_alarm_thresholds
   environment_name               = local.environment_name
   cloudwatch_log_expiration_days   = local.cloudwatch_log_expiration_days
   critical_alarm_email_address     = var.critical_alarm_email_address

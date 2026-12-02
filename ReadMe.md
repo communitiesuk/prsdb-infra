@@ -226,6 +226,24 @@ Production has paired one-time Europe/London actions around the dates in `region
 
 The shared ECS task module sets the container stop timeout for webapp and worker tasks. The `ecs_task_definition` directories are separate Terraform roots and states for integration, test, NFT and Production: review and deploy their plans separately from the environment infrastructure plans.
 
+### Valkey Serverless alarm sizing
+
+The `valkey_alarm_thresholds` defaults of 150 MB (`150000000` bytes) and 20,000 ECPUs per minute are provisional warning levels. They were chosen as an illustrative cost-parity starting point with the existing Redis micro node, not as estimates of Production demand. Production is expected to need more than the current micro-sized workload. These provisional values can be used at go-live; the actual Production thresholds do not need to be known in advance.
+
+Use the [webapp performance plan](https://github.com/communitiesuk/prsdb-webapp/blob/main/docs/GatlingPerformanceTestsReadMe.md#limitations-and-evidence) and [configured ramp profile](https://github.com/communitiesuk/prsdb-webapp/blob/main/src/gatling/kotlin/uk/gov/communities/prsdb/webapp/performance/BaselineLoadProfile.kt) to record expected normal, ramp-up and deadline/spike workloads in the performance ramp-up plan. Treat these as planning assumptions, not as a substitute for live measurements.
+
+During the first weeks after switching Production traffic to Valkey, review observed `BytesUsedForCache` and the 60-second `Sum` of `ElastiCacheProcessingUnits` against actual workload. Account for the request mix, stored session sizes, effective session timeout, other cached data, background traffic and agreed headroom, then adjust the thresholds and record the evidence in the performance ramp-up plan. Reassess them before material traffic increases.
+
+Journey arrival rates are not HTTP request, concurrent-session or ECPU rates, and a short ramp alone does not establish retained-session storage over the full session lifetime. These alarms warn about usage; they do not impose capacity or spending caps.
+
+### Redis to Valkey transition
+
+The Valkey Serverless cache is staged alongside the existing Redis replication group. The application parameters and task definitions still point to Redis; this change does not perform a cutover. The staged cache incurs additional cost. Before deployment, review usage and cost. AWS service quotas and scaling behaviour still apply. The provisional usage warning thresholds and post-launch review are described above.
+
+Do not switch the application endpoint until the deployed webapp's TLS, authentication, cluster client configuration and Spring Session login/session-ID rotation have been verified against a compatible cache, and a migration or maintenance-window strategy has been agreed. Spring Session may rename a persisted session key when the ID rotates. Spring Data Redis's cluster-aware client falls back to `DUMP`, `RESTORE` and `DEL` for cross-slot renames, but this is not an atomic server-side rename and the webapp's standalone Redis tests do not establish that it works on Serverless. Retaining Redis alone does not share sessions between the two caches: mixed task revisions can lead to reauthentication or failed requests.
+
+The future cutover must separately plan and apply the environment and task-definition states, roll out and verify ECS tasks, and retain the old Redis endpoint and credentials for rollback. Validate the proposed sequence in a non-production environment before production. Removing the legacy Redis replication group, subnet group and slow-log group belongs in a follow-up after the transition and retention review. The log group has `prevent_destroy`; deleting it and its encryption key requires an explicit retention/export decision and removal of that protection.
+
 ### Running tests
 We have javascript testing setup, initially this is for testing cloudfront functions.
 
