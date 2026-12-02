@@ -99,15 +99,17 @@ resource "aws_cloudfront_distribution" "main" {
   }
 
   custom_error_response {
-    error_code         = 501
-    response_code      = 501
-    response_page_path = "/maintenance"
+    error_code            = 501
+    error_caching_min_ttl = 0
+    response_code         = 501
+    response_page_path    = "/maintenance"
   }
 
   custom_error_response {
-    error_code         = 502
-    response_code      = 502
-    response_page_path = "/maintenance"
+    error_code            = 502
+    error_caching_min_ttl = 0
+    response_code         = 502
+    response_page_path    = "/maintenance"
   }
 
   custom_error_response {
@@ -117,26 +119,29 @@ resource "aws_cloudfront_distribution" "main" {
   }
 
   custom_error_response {
-    error_code         = 504
-    response_code      = 504
-    response_page_path = "/maintenance"
+    error_code            = 504
+    error_caching_min_ttl = 0
+    response_code         = 504
+    response_page_path    = "/maintenance"
   }
 
   dynamic "custom_error_response" {
     for_each = var.maintenance_mode_on ? ["this"] : []
     content {
-      error_code         = 404
-      response_code      = 200
-      response_page_path = "/maintenance"
+      error_code            = 404
+      error_caching_min_ttl = 0
+      response_code         = 200
+      response_page_path    = "/maintenance"
     }
   }
 
   dynamic "custom_error_response" {
     for_each = var.maintenance_mode_on ? ["this"] : []
     content {
-      error_code         = 403
-      response_code      = 200
-      response_page_path = "/maintenance"
+      error_code            = 403
+      error_caching_min_ttl = 0
+      response_code         = 200
+      response_page_path    = "/maintenance"
     }
   }
 
