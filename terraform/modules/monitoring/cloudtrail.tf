@@ -7,7 +7,7 @@ resource "aws_cloudtrail" "main" {
   cloud_watch_logs_group_arn    = "${module.cloudtrail_cloudwatch_group.log_group_arn}:*"
   cloud_watch_logs_role_arn     = aws_iam_role.cloudtrail_cloudwatch_role.arn
   enable_log_file_validation    = true
-  recursive_logging             = false
+  recursive_logging             = false # Prevent CloudTrail's own log deliveries from generating recursive events.
 
 
   # Logs all management events. KMS management events are excluded by default for cost saving, unless
