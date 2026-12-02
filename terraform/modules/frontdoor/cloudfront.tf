@@ -97,6 +97,10 @@ resource "aws_cloudfront_distribution" "main" {
       function_arn = aws_cloudfront_function.url_rewriter.arn
     }
   }
+  custom_error_response {
+    error_code            = 500
+    error_caching_min_ttl = 0
+  }
 
   custom_error_response {
     error_code            = 501
