@@ -7,6 +7,8 @@ resource "aws_cloudtrail" "main" {
   cloud_watch_logs_group_arn    = "${module.cloudtrail_cloudwatch_group.log_group_arn}:*"
   cloud_watch_logs_role_arn     = aws_iam_role.cloudtrail_cloudwatch_role.arn
   enable_log_file_validation    = true
+  recursive_logging             = false
+
 
   # Logs all management events. KMS management events are excluded by default for cost saving, unless
   # enable_kms_cloudtrail_events is set to true - NFT is the only environment where this is disabled,
@@ -27,6 +29,19 @@ resource "aws_cloudtrail" "main" {
         field      = "eventSource"
         not_equals = ["kms.amazonaws.com"]
       }
+    }
+  }
+  advanced_event_selector {
+    name = "Log S3 data events"
+
+    field_selector {
+      field  = "eventCategory"
+      equals = ["Data"]
+    }
+
+    field_selector {
+      field  = "resources.type"
+      equals = ["AWS::S3::Object"]
     }
   }
 }
