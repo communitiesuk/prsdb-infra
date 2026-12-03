@@ -64,59 +64,9 @@ run "legacy_endpoint_remains_available" {
     condition     = aws_elasticache_serverless_cache.main.name == "integration-prsdb-cache" && aws_elasticache_serverless_cache.main.major_engine_version == "8"
     error_message = "The staged Serverless cache must use the environment prefix and pinned engine."
   }
-}
-
-run "configured_limits" {
-  command = plan
-
-  variables {
-    serverless_usage_limits = {
-      storage_gb      = 10
-      ecpu_per_second = 10000
-    }
-  }
 
   assert {
-    condition     = aws_elasticache_serverless_cache.main.cache_usage_limits[0].data_storage[0].maximum == 10 && aws_elasticache_serverless_cache.main.cache_usage_limits[0].ecpu_per_second[0].maximum == 10000
-    error_message = "The Serverless cache must use the configured storage and ECPU limits."
+    condition     = length(aws_elasticache_serverless_cache.main.cache_usage_limits) == 0
+    error_message = "The Serverless cache must not configure storage or ECPU maxima."
   }
-}
-
-run "reject_storage_above_service_limit" {
-  command = plan
-
-  variables {
-    serverless_usage_limits = {
-      storage_gb      = 5001
-      ecpu_per_second = 1000
-    }
-  }
-
-  expect_failures = [var.serverless_usage_limits]
-}
-
-run "reject_ecpu_below_service_limit" {
-  command = plan
-
-  variables {
-    serverless_usage_limits = {
-      storage_gb      = 1
-      ecpu_per_second = 999
-    }
-  }
-
-  expect_failures = [var.serverless_usage_limits]
-}
-
-run "reject_missing_limit" {
-  command = plan
-
-  variables {
-    serverless_usage_limits = {
-      storage_gb      = 1
-      ecpu_per_second = null
-    }
-  }
-
-  expect_failures = [var.serverless_usage_limits]
 }

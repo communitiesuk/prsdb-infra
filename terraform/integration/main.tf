@@ -221,7 +221,6 @@ module "redis" {
   redis_port                     = local.redis_port
   redis_subnet_group_name        = module.networking.redis_subnet_group_name
   redis_subnet_ids               = module.networking.isolated_subnets[*].id
-  serverless_usage_limits        = var.valkey_usage_limits
   snapshot_retention_limit       = 7
   vpc_id                         = module.networking.vpc.id
   cloudwatch_log_expiration_days = local.cloudwatch_log_expiration_days
@@ -257,10 +256,15 @@ module "file_upload" {
 module "backup" {
   source = "../modules/backup"
 
+  providers = {
+    aws.eu-west-1 = aws.eu-west-1
+  }
+
   environment_name                 = local.environment_name
   s3_bucket_arns                   = [module.file_upload.safe_bucket_arn]
   backup_retention_days            = 7
   point_in_time_recovery_enabled   = true
+  cross_region_copy_enabled        = true
   non_critical_alarm_sns_topic_arn = module.monitoring.non_critical_alarm_sns_topic_arn
 }
 

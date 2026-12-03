@@ -82,7 +82,7 @@ jobs:
           terraform_version: 1.9.1
 
       - name: Cache plugin directory for tflint
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: ~/.tflint.d/plugins
           key: ubuntu-latest-tflint-${{ hashFiles('.tflint.hcl') }}

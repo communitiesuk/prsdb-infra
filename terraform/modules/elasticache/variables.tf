@@ -8,7 +8,7 @@ variable "environment_name" {
 }
 
 variable "redis_password" {
-  description = "Password for the Valkey user"
+  description = "Redis auth token and password for the Valkey user."
   type        = string
   sensitive   = true
 }
@@ -55,31 +55,9 @@ variable "redis_subnet_ids" {
   description = "IDs of the isolated subnets for the serverless cache endpoint."
 }
 
-variable "serverless_usage_limits" {
-  description = "Maximum storage in GB and ECPU per second, agreed after usage and cost review."
-  type = object({
-    storage_gb      = number
-    ecpu_per_second = number
-  })
-  default = null
-
-  validation {
-    condition = var.serverless_usage_limits == null ? true : try(
-      var.serverless_usage_limits.storage_gb >= 1 &&
-      var.serverless_usage_limits.storage_gb <= 5000 &&
-      floor(var.serverless_usage_limits.storage_gb) == var.serverless_usage_limits.storage_gb &&
-      var.serverless_usage_limits.ecpu_per_second >= 1000 &&
-      var.serverless_usage_limits.ecpu_per_second <= 15000000 &&
-      floor(var.serverless_usage_limits.ecpu_per_second) == var.serverless_usage_limits.ecpu_per_second,
-      false
-    )
-    error_message = "Serverless limits must be whole numbers: storage from 1 to 5000 GB and ECPU from 1000 to 15000000 per second."
-  }
-}
-
 variable "snapshot_retention_limit" {
   type        = number
-  description = "The number of days automatic serverless cache snapshots are retained before being deleted. If 0 then backups are turned off"
+  description = "Days to retain automatic snapshots for Redis and Valkey; 0 disables automatic snapshots."
 }
 
 variable "vpc_id" {

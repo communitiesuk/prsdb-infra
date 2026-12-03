@@ -197,7 +197,6 @@ module "redis" {
   redis_port               = local.redis_port
   redis_subnet_group_name  = module.networking.redis_subnet_group_name
   redis_subnet_ids         = module.networking.isolated_subnets[*].id
-  serverless_usage_limits  = var.valkey_usage_limits
   snapshot_retention_limit = <number of snapshots to retain>
   vpc_id                   = module.networking.vpc.id
   cloudwatch_log_expiration_days = local.cloudwatch_log_expiration_days
@@ -235,10 +234,15 @@ module "backup" {
   count  = var.task_definition_created ? 1 : 0
   source = "../modules/backup"
 
+  providers = {
+    aws.eu-west-1 = aws.eu-west-1
+  }
+
   environment_name                 = local.environment_name
   s3_bucket_arns                   = var.task_definition_created ? [module.file_upload[0].safe_bucket_arn] : []
   backup_retention_days            = <backup retention period>
   point_in_time_recovery_enabled   = <true or false>
+  cross_region_copy_enabled        = <true or false>
   non_critical_alarm_sns_topic_arn = var.task_definition_created ? module.monitoring[0].non_critical_alarm_sns_topic_arn : null
 }
 

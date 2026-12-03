@@ -97,46 +97,58 @@ resource "aws_cloudfront_distribution" "main" {
       function_arn = aws_cloudfront_function.url_rewriter.arn
     }
   }
-
   custom_error_response {
-    error_code         = 501
-    response_code      = 501
-    response_page_path = "/maintenance"
+    error_code            = 500
+    error_caching_min_ttl = 0
+    response_code         = 500
+    response_page_path    = "/maintenance"
   }
 
   custom_error_response {
-    error_code         = 502
-    response_code      = 502
-    response_page_path = "/maintenance"
+    error_code            = 501
+    error_caching_min_ttl = 0
+    response_code         = 501
+    response_page_path    = "/maintenance"
   }
 
   custom_error_response {
-    error_code         = 503
-    response_code      = 503
-    response_page_path = "/maintenance"
+    error_code            = 502
+    error_caching_min_ttl = 0
+    response_code         = 502
+    response_page_path    = "/maintenance"
   }
 
   custom_error_response {
-    error_code         = 504
-    response_code      = 504
-    response_page_path = "/maintenance"
+    error_code            = 503
+    error_caching_min_ttl = 0
+    response_code         = 503
+    response_page_path    = "/maintenance"
+  }
+
+  custom_error_response {
+    error_code            = 504
+    error_caching_min_ttl = 0
+    response_code         = 504
+    response_page_path    = "/maintenance"
   }
 
   dynamic "custom_error_response" {
     for_each = var.maintenance_mode_on ? ["this"] : []
     content {
-      error_code         = 404
-      response_code      = 200
-      response_page_path = "/maintenance"
+      error_code            = 404
+      error_caching_min_ttl = 0
+      response_code         = 200
+      response_page_path    = "/maintenance"
     }
   }
 
   dynamic "custom_error_response" {
     for_each = var.maintenance_mode_on ? ["this"] : []
     content {
-      error_code         = 403
-      response_code      = 200
-      response_page_path = "/maintenance"
+      error_code            = 403
+      error_caching_min_ttl = 0
+      response_code         = 200
+      response_page_path    = "/maintenance"
     }
   }
 
@@ -165,8 +177,8 @@ resource "aws_cloudfront_distribution" "main" {
 
 resource "aws_cloudfront_cache_policy" "main" {
   name        = var.environment_name
-  min_ttl     = 1
-  default_ttl = 60
+  min_ttl     = 0
+  default_ttl = 0
 
   parameters_in_cache_key_and_forwarded_to_origin {
     cookies_config {

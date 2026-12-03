@@ -121,13 +121,13 @@ resource "aws_cloudwatch_metric_alarm" "rds_cpu_usage" {
 
 resource "aws_cloudwatch_metric_alarm" "rds_storage" {
   alarm_name          = "${var.database_identifier}-storage"
-  alarm_description   = "RDS Database storage space has been >90% full for over a minute"
+  alarm_description   = "RDS Database free storage has been below 10% of the initial allocation for over a minute"
   comparison_operator = "LessThanThreshold"
   metric_name         = "FreeStorageSpace"
   namespace           = "AWS/RDS"
   evaluation_periods  = 1
   period              = 60
-  threshold           = var.database_allocated_storage * 0.1
+  threshold           = var.database_allocated_storage * 0.1 * 1024 * 1024 * 1024
   statistic           = "Minimum"
 
   dimensions = {
@@ -207,7 +207,7 @@ resource "aws_cloudwatch_metric_alarm" "elasticache_throttled_commands" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "elasticache_cache_bytes" {
-  for_each = var.elasticache_serverless_alarm_thresholds == null ? toset([]) : var.elasticache_serverless_cache_names
+  for_each = var.elasticache_serverless_cache_names
 
   alarm_name          = "${each.value}-cache-bytes"
   alarm_description   = "ElastiCache Serverless data storage exceeds the configured threshold"
@@ -224,7 +224,7 @@ resource "aws_cloudwatch_metric_alarm" "elasticache_cache_bytes" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "elasticache_ecpu" {
-  for_each = var.elasticache_serverless_alarm_thresholds == null ? toset([]) : var.elasticache_serverless_cache_names
+  for_each = var.elasticache_serverless_cache_names
 
   alarm_name          = "${each.value}-ecpu"
   alarm_description   = "ElastiCache Serverless ECPU consumption exceeds the configured per-minute threshold"

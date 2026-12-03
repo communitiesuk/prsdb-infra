@@ -150,6 +150,18 @@ data "aws_ssm_parameter" "epc_certificate_base_url" {
   name = "${local.environment_name}-prsdb-epc-certificate-base-url"
 }
 
+data "aws_secretsmanager_secret" "encoded_client_secret" {
+  name = "tf-${local.environment_name}-prsdb-encoded-client-secret"
+}
+
+data "aws_ssm_parameter" "encoded_client_id" {
+  name = "${local.environment_name}-prsdb-encoded-client-id"
+}
+
+data "aws_ssm_parameter" "encoded_base_url" {
+  name = "${local.environment_name}-prsdb-encoded-base-url"
+}
+
 data "aws_ssm_parameter" "landlord_base_url" {
   name = "${local.environment_name}-prsdb-landlord-base-url"
 }
