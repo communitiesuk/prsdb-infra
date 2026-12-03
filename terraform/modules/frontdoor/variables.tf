@@ -99,6 +99,15 @@ variable "ip_allowlist" {
   default     = []
 }
 
+variable "local_council_ip_restriction" {
+  description = "Council hostname and allowed IPv4 CIDRs; null disables the council-specific restriction"
+  type = object({
+    host      = string
+    allowlist = list(string)
+  })
+  default = null
+}
+
 variable "ip_restriction_redirect_url" {
   type        = string
   description = "URL to redirect non-allowlisted IPs to - plain 403 response used when null"

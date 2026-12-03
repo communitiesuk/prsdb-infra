@@ -1,0 +1,138 @@
+mock_provider "aws" {}
+mock_provider "aws" {
+  alias = "us-east-1"
+}
+mock_provider "random" {}
+
+variables {
+  environment_name               = "production"
+  ssl_certs_created              = false
+  public_subnet_ids              = ["subnet-12345678", "subnet-87654321"]
+  vpc_id                         = "vpc-12345678"
+  application_port               = 8080
+  cloudfront_domain_names        = ["register.example.gov.uk", "council.example.gov.uk"]
+  load_balancer_domain_name      = "lb.example.gov.uk"
+  cloudwatch_log_expiration_days = 30
+  use_aws_shield_advanced        = false
+}
+
+run "council_restricted_when_global_restriction_disabled" {
+  command = plan
+
+  module {
+    source = "../modules/frontdoor"
+  }
+  providers = {
+    aws           = aws
+    aws.us-east-1 = aws.us-east-1
+    random        = random
+  }
+
+  variables {
+    ip_allowlist = []
+    local_council_ip_restriction = {
+      host      = "council.example.gov.uk"
+      allowlist = ["192.0.2.1/32"]
+    }
+  }
+
+  assert {
+    condition     = aws_wafv2_ip_set.local_council_allowed_ips[0].addresses == toset(["192.0.2.1/32"])
+    error_message = "The council allowlist must remain populated when global IP restrictions are disabled."
+  }
+
+  assert {
+    condition = length([
+      for r in aws_wafv2_web_acl.main.rule : r
+      if r.name == "local-council-ip-allowlist" && r.priority > 2
+      ]) == 1 && length([
+      for r in aws_wafv2_web_acl.main.rule : r if r.name == "ip-allowlist"
+    ]) == 0
+    error_message = "The council restriction must be present after the global restriction even when the latter is disabled."
+  }
+
+  assert {
+    condition = one([
+      for r in aws_wafv2_web_acl.main.rule : r if r.name == "local-council-ip-allowlist"
+    ]).statement[0].and_statement[0].statement[0].regex_match_statement[0].regex_string == "^council\\.example\\.gov\\.uk(:443)?$"
+    error_message = "The council rule must match only the configured hostname, including an optional HTTPS port."
+  }
+
+  assert {
+    condition = alltrue([
+      for host in ["council.example.gov.uk", "COUNCIL.EXAMPLE.GOV.UK:443"] :
+      can(regex(one([
+        for r in aws_wafv2_web_acl.main.rule : r if r.name == "local-council-ip-allowlist"
+      ]).statement[0].and_statement[0].statement[0].regex_match_statement[0].regex_string, lower(host)))
+      ]) && !can(regex(one([
+        for r in aws_wafv2_web_acl.main.rule : r if r.name == "local-council-ip-allowlist"
+    ]).statement[0].and_statement[0].statement[0].regex_match_statement[0].regex_string, "register.example.gov.uk"))
+    error_message = "The host expression must match the council hostname but not the landlord hostname."
+  }
+
+  assert {
+    condition = length(one([
+      for s in one([
+        for r in aws_wafv2_web_acl.main.rule : r if r.name == "local-council-ip-allowlist"
+      ]).statement[0].and_statement[0].statement : s if length(s.not_statement) > 0
+    ]).not_statement[0].statement[0].ip_set_reference_statement) == 1
+    error_message = "The council rule must block requests whose IP is not in the council IP set."
+  }
+
+  assert {
+    condition = one([
+      for r in aws_wafv2_web_acl.main.rule : r if r.name == "local-council-ip-allowlist"
+    ]).action[0].block[0].custom_response[0].response_code == 403
+    error_message = "The council rule must block non-allowlisted IPs with a 403 response."
+  }
+}
+
+run "council_restricted_when_global_restriction_enabled" {
+  command = plan
+
+  module {
+    source = "../modules/frontdoor"
+  }
+  providers = {
+    aws           = aws
+    aws.us-east-1 = aws.us-east-1
+    random        = random
+  }
+
+  variables {
+    ip_allowlist = ["192.0.2.1/32"]
+    local_council_ip_restriction = {
+      host      = "council.example.gov.uk"
+      allowlist = ["192.0.2.1/32"]
+    }
+  }
+
+  assert {
+    condition = length([
+      for r in aws_wafv2_web_acl.main.rule : r if r.name == "ip-allowlist" && r.priority == 2
+      ]) == 1 && length([
+      for r in aws_wafv2_web_acl.main.rule : r if r.name == "local-council-ip-allowlist" && r.priority > 2
+    ]) == 1
+    error_message = "The council rule must be evaluated after the existing global restriction."
+  }
+}
+
+run "council_restriction_not_configured" {
+  command = plan
+
+  module {
+    source = "../modules/frontdoor"
+  }
+  providers = {
+    aws           = aws
+    aws.us-east-1 = aws.us-east-1
+    random        = random
+  }
+
+  assert {
+    condition = length(aws_wafv2_ip_set.local_council_allowed_ips) == 0 && length([
+      for r in aws_wafv2_web_acl.main.rule : r if r.name == "local-council-ip-allowlist"
+    ]) == 0
+    error_message = "Environments without a council restriction must not create the rule or IP set."
+  }
+}
