@@ -100,8 +100,6 @@ resource "aws_cloudfront_distribution" "main" {
   custom_error_response {
     error_code            = 500
     error_caching_min_ttl = 0
-    response_code         = 500
-    response_page_path    = "/maintenance"
   }
 
   custom_error_response {
