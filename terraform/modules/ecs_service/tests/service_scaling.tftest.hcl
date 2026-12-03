@@ -7,6 +7,7 @@ variables {
   application_port                = 8080
   database_port                   = 5432
   redis_port                      = 6379
+  valkey_port                     = 6381
   lb_target_group_arn             = "arn:aws:elasticloadbalancing:eu-west-2:123456789012:targetgroup/test/1234567890123456"
   lb_security_group_id            = "sg-12345678"
   db_security_group_id            = "sg-23456789"
@@ -17,6 +18,16 @@ variables {
 
 run "initial_services" {
   command = apply
+
+  assert {
+    condition = (
+      aws_vpc_security_group_egress_rule.egress_to_redis.from_port == 6379 &&
+      aws_vpc_security_group_ingress_rule.webapp_to_redis_ingress.from_port == 6379 &&
+      aws_vpc_security_group_egress_rule.egress_to_valkey_reader.from_port == var.valkey_port &&
+      aws_vpc_security_group_ingress_rule.webapp_to_valkey_reader_ingress.from_port == var.valkey_port
+    )
+    error_message = "Both the legacy Redis port and Valkey Serverless reader port must remain reachable."
+  }
 }
 
 run "only_worker_desired_count_is_managed" {

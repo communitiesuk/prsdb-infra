@@ -236,6 +236,7 @@ module "ecs_service" {
   application_port                = local.application_port
   database_port                   = local.database_port
   redis_port                      = module.redis.redis_port
+  valkey_port                     = module.redis.valkey_reader_port
   lb_target_group_arn             = module.frontdoor.load_balancer.target_group_arn
   lb_security_group_id            = module.frontdoor.load_balancer.security_group_id
   db_security_group_id            = module.database.rds_security_group_id
