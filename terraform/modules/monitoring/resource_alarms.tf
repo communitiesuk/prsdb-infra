@@ -241,44 +241,131 @@ resource "aws_cloudwatch_metric_alarm" "elasticache_ecpu" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "alb_5xx_errors" {
-  alarm_name          = "${var.alb_name}-5xx-errors"
-  alarm_description   = "There have been >100 5xx responses at the ALB in a minute"
-  comparison_operator = "GreaterThanThreshold"
-  metric_name         = "HTTPCode_Target_5XX_Count"
-  namespace           = "AWS/ApplicationELB"
+  alarm_name          = "${var.alb_name}-5xx-error-rate"
+  alarm_description   = "At least 10 5xx responses from the target, making up at least 10% of ALB requests, in a minute"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
   evaluation_periods  = 1
-  period              = 60
-  threshold           = 100
-  statistic           = "Sum"
+  threshold           = 0.1
   treat_missing_data  = "notBreaching"
 
-  dimensions = {
-    LoadBalancer = var.alb_arn_suffix
+  metric_query {
+    id          = "error_rate"
+    expression  = "IF(errors_filled >= 10, errors_filled / requests, 0)"
+    label       = "5xx error rate"
+    return_data = true
+  }
+
+  metric_query {
+    id         = "errors_filled"
+    expression = "FILL(errors, 0)"
+    label      = "5xx errors (missing filled with 0)"
+  }
+
+  metric_query {
+    id = "errors"
+
+    metric {
+      metric_name = "HTTPCode_Target_5XX_Count"
+      namespace   = "AWS/ApplicationELB"
+      period      = 60
+      stat        = "Sum"
+
+      dimensions = {
+        LoadBalancer = var.alb_arn_suffix
+      }
+    }
+  }
+
+  metric_query {
+    id = "requests"
+
+    metric {
+      metric_name = "RequestCount"
+      namespace   = "AWS/ApplicationELB"
+      period      = 60
+      stat        = "Sum"
+
+      dimensions = {
+        LoadBalancer = var.alb_arn_suffix
+      }
+    }
   }
 
   alarm_actions = [
-    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+    aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
 }
 
+locals {
+  alb_4xx_error_rate_alarms = {
+    critical = {
+      threshold     = 0.75
+      description   = "75%"
+      sns_topic_arn = aws_sns_topic.critical_alarm_sns_topic.arn
+    }
+    non-critical = {
+      threshold     = 0.1
+      description   = "10%"
+      sns_topic_arn = aws_sns_topic.non_critical_alarm_sns_topic.arn
+    }
+  }
+}
+
 resource "aws_cloudwatch_metric_alarm" "alb_4xx_errors" {
-  alarm_name          = "${var.alb_name}-4xx-errors"
-  alarm_description   = "There have been >500 4xx responses at the ALB in 5 minutes"
-  comparison_operator = "GreaterThanThreshold"
-  metric_name         = "HTTPCode_Target_4XX_Count"
-  namespace           = "AWS/ApplicationELB"
+  for_each = local.alb_4xx_error_rate_alarms
+
+  alarm_name          = "${var.alb_name}-4xx-error-rate-${each.key}"
+  alarm_description   = "At least 10 4xx responses from the target, making up at least ${each.value.description} of ALB requests, in a minute"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
   evaluation_periods  = 1
-  period              = 300
-  threshold           = 500
-  statistic           = "Sum"
+  threshold           = each.value.threshold
   treat_missing_data  = "notBreaching"
 
-  dimensions = {
-    LoadBalancer = var.alb_arn_suffix
+  metric_query {
+    id          = "error_rate"
+    expression  = "IF(errors_filled >= 10, errors_filled / requests, 0)"
+    label       = "4xx error rate"
+    return_data = true
+  }
+
+  metric_query {
+    id         = "errors_filled"
+    expression = "FILL(errors, 0)"
+    label      = "4xx errors (missing filled with 0)"
+  }
+
+  metric_query {
+    id = "errors"
+
+    metric {
+      metric_name = "HTTPCode_Target_4XX_Count"
+      namespace   = "AWS/ApplicationELB"
+      period      = 60
+      stat        = "Sum"
+
+      dimensions = {
+        LoadBalancer = var.alb_arn_suffix
+      }
+    }
+  }
+
+  metric_query {
+    id = "requests"
+
+    metric {
+      metric_name = "RequestCount"
+      namespace   = "AWS/ApplicationELB"
+      period      = 60
+      stat        = "Sum"
+
+      dimensions = {
+        LoadBalancer = var.alb_arn_suffix
+      }
+    }
   }
 
   alarm_actions = [
-    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+    each.value.sns_topic_arn,
   ]
 }
 
