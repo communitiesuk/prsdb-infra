@@ -11,9 +11,16 @@ describe.each(['integration', 'test', 'nft', 'production', 'environment_template
         const dir = path.join(root, 'terraform', environment, 'ecs_task_definition');
         const main = fs.readFileSync(path.join(dir, `main.tf${suffix}`), 'utf8');
         const data = fs.readFileSync(path.join(dir, `data.tf${suffix}`), 'utf8');
+        const webappOnly = main.split('webapp_only_environment_variables = [')[1]
+            .split('scheduled_tasks_only_environment_variables = [')[0];
+        const otherTasks = main.split('scheduled_tasks_only_environment_variables = [')[1];
 
         it('connects the webapp using the published cluster endpoint and ACL username', () => {
-            expect(main).toMatch(/name\s*=\s*"SPRING_DATA_REDIS_CLUSTER_NODES"\s+value\s*=\s*"\$\{data\.aws_ssm_parameter\.valkey_endpoint\.value\}:\$\{data\.aws_ssm_parameter\.valkey_port\.value\}"/);
+            expect(webappOnly).toMatch(/name\s*=\s*"ELASTICACHE_CLUSTER_NODES"\s+value\s*=\s*"\$\{data\.aws_ssm_parameter\.valkey_endpoint\.value\}:\$\{data\.aws_ssm_parameter\.valkey_port\.value\}"/);
+            expect(webappOnly).toMatch(/name\s*=\s*"SPRING_PROFILES_ACTIVE"\s+value\s*=\s*"default, \$\{local\.environment_name\}, redis-cluster"/);
+            expect(otherTasks).not.toContain('redis-cluster');
+            expect(otherTasks).not.toContain('ELASTICACHE_CLUSTER_NODES');
+            expect(main).not.toContain('SPRING_DATA_REDIS_CLUSTER_NODES');
             expect(main).toMatch(/name\s*=\s*"ELASTICACHE_USERNAME"\s+value\s*=\s*data\.aws_ssm_parameter\.valkey_username\.value/);
             expect(main).toMatch(/name\s*=\s*"ELASTICACHE_PASSWORD"\s+valueFrom\s*=\s*data\.aws_secretsmanager_secret\.redis_password\.arn/);
             for (const setting of ['endpoint', 'port', 'username', 'cache_name']) {
@@ -30,7 +37,7 @@ describe.each(['integration', 'test', 'nft', 'production', 'environment_template
     }
 );
 
-test('draft PRs skip live plans and ready PRs rerun checks', () => {
+test('draft PRs run plans without a duplicate ready-for-review trigger', () => {
     const readWorkflow = name => yaml.load(fs.readFileSync(path.join(root, '.github/workflows', name), 'utf8'));
     const shared = readWorkflow('check-and-plan.yml');
     expect(shared.jobs.plan.if).toBeUndefined();
