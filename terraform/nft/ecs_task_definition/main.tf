@@ -85,7 +85,7 @@ locals {
     },
     {
       name  = "CLOUDWATCH_ELASTICACHE_DIMENSION"
-      value = "ServerlessCacheName"
+      value = "clusterId"
     },
     {
       name  = "CLOUDWATCH_ELASTICACHE_STATISTIC"

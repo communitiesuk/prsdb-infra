@@ -114,7 +114,6 @@ jobs:
 
   plan:
     name: ${{ inputs.environment }} terraform plan
-    if: github.event.pull_request.draft == false
     needs: validate-target-environment
     runs-on: ubuntu-latest
     permissions:

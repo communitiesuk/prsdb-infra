@@ -17,7 +17,8 @@ mock_provider "aws" {
   }
   mock_resource "aws_elasticache_serverless_cache" {
     defaults = {
-      endpoint = [{ address = "valkey.example", port = 6379 }]
+      endpoint        = [{ address = "valkey.example", port = 6379 }]
+      reader_endpoint = [{ address = "valkey-reader.example", port = 6381 }]
     }
   }
 }
@@ -63,6 +64,11 @@ run "legacy_endpoint_remains_available" {
   assert {
     condition     = aws_elasticache_serverless_cache.main.name == "integration-prsdb-cache" && aws_elasticache_serverless_cache.main.major_engine_version == "8"
     error_message = "The staged Serverless cache must use the environment prefix and pinned engine."
+  }
+
+  assert {
+    condition     = output.valkey_reader_port == 6381
+    error_message = "The reader port must come from the Serverless cache endpoint."
   }
 
   assert {

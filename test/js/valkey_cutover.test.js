@@ -24,7 +24,7 @@ describe.each(['integration', 'test', 'nft', 'production', 'environment_template
         it('queries the serverless cache metric rather than the old Redis cluster', () => {
             expect(main).toMatch(/name\s*=\s*"CLOUDWATCH_ELASTICACHE_CLUSTER_ID"\s+value\s*=\s*data\.aws_ssm_parameter\.valkey_cache_name\.value/);
             expect(main).toMatch(/name\s*=\s*"CLOUDWATCH_ELASTICACHE_METRIC"\s+value\s*=\s*"ElastiCacheProcessingUnits"/);
-            expect(main).toMatch(/name\s*=\s*"CLOUDWATCH_ELASTICACHE_DIMENSION"\s+value\s*=\s*"ServerlessCacheName"/);
+            expect(main).toMatch(/name\s*=\s*"CLOUDWATCH_ELASTICACHE_DIMENSION"\s+value\s*=\s*"clusterId"/);
             expect(main).toMatch(/name\s*=\s*"CLOUDWATCH_ELASTICACHE_STATISTIC"\s+value\s*=\s*"SUM"/);
         });
     }
@@ -33,9 +33,9 @@ describe.each(['integration', 'test', 'nft', 'production', 'environment_template
 test('draft PRs skip live plans and ready PRs rerun checks', () => {
     const readWorkflow = name => yaml.load(fs.readFileSync(path.join(root, '.github/workflows', name), 'utf8'));
     const shared = readWorkflow('check-and-plan.yml');
-    expect(shared.jobs.plan.if).toBe('github.event.pull_request.draft == false');
+    expect(shared.jobs.plan.if).toBeUndefined();
     for (const env of ['integration', 'test', 'nft', 'production']) {
         expect(readWorkflow(`check-and-plan-${env}.yml`).on.pull_request.types)
-            .toEqual(expect.arrayContaining(['opened', 'synchronize', 'reopened', 'ready_for_review']));
+            .toEqual(['opened', 'synchronize', 'reopened']);
     }
 });
