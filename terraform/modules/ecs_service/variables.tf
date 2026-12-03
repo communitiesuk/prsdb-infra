@@ -48,6 +48,11 @@ variable "redis_port" {
   type        = number
 }
 
+variable "valkey_port" {
+  description = "The reader port used by the Valkey Serverless cache"
+  type        = number
+}
+
 variable "lb_target_group_arn" {
   description = "ARN of the main load balancer target group"
   type        = string

@@ -46,6 +46,22 @@ data "aws_ssm_parameter" "redis_port" {
   name = "${local.environment_name}-prsdb-redis-port"
 }
 
+data "aws_ssm_parameter" "valkey_endpoint" {
+  name = "${local.environment_name}-prsdb-valkey-endpoint"
+}
+
+data "aws_ssm_parameter" "valkey_port" {
+  name = "${local.environment_name}-prsdb-valkey-port"
+}
+
+data "aws_ssm_parameter" "valkey_username" {
+  name = "${local.environment_name}-prsdb-valkey-username"
+}
+
+data "aws_ssm_parameter" "valkey_cache_name" {
+  name = "${local.environment_name}-prsdb-valkey-cache-name"
+}
+
 # CloudWatch metric dimension identifiers read by the System Operator dashboard.
 data "aws_ssm_parameter" "ecs_cluster_name" {
   name = "${local.environment_name}-prsdb-ecs-cluster-name"
@@ -53,10 +69,6 @@ data "aws_ssm_parameter" "ecs_cluster_name" {
 
 data "aws_ssm_parameter" "ecs_service_name" {
   name = "${local.environment_name}-prsdb-ecs-service-name"
-}
-
-data "aws_ssm_parameter" "redis_cluster_id" {
-  name = "${local.environment_name}-prsdb-redis-cluster-id"
 }
 
 data "aws_ssm_parameter" "cloudfront_distribution_id" {
