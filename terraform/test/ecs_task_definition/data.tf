@@ -182,10 +182,6 @@ data "aws_ssm_parameter" "plausible_transaction_event_start_date" {
   name = "${local.environment_name}-prsdb-plausible-transaction-event-start-date"
 }
 
-data "aws_ssm_parameter" "beta_feedback_team_email_address" {
-  name = "${local.environment_name}-prsdb-beta-feedback-team-email-address"
-}
-
 data "aws_ssm_parameter" "annual_payment_amount_in_pence" {
   name = "${local.environment_name}-prsdb-gov-uk-pay-annual-payment-amount-in-pence"
 }
