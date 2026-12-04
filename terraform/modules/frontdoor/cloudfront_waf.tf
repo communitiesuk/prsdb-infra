@@ -599,6 +599,61 @@ resource "aws_wafv2_web_acl" "main" {
       sampled_requests_enabled   = true
     }
   }
+
+  dynamic "rule" {
+    for_each = var.local_council_ip_restriction != null ? [var.local_council_ip_restriction] : []
+    content {
+      name     = "local-council-ip-allowlist"
+      priority = 13
+
+      action {
+        block {
+          custom_response {
+            custom_response_body_key = "ip_error"
+            response_code            = 403
+          }
+        }
+      }
+
+      statement {
+        and_statement {
+          statement {
+            not_statement {
+              statement {
+                regex_match_statement {
+                  field_to_match {
+                    single_header {
+                      name = "host"
+                    }
+                  }
+                  regex_string = "^${replace(lower(rule.value.public_host), ".", "\\.")}\\.?(:(80|443))?$"
+                  text_transformation {
+                    priority = 0
+                    type     = "LOWERCASE"
+                  }
+                }
+              }
+            }
+          }
+          statement {
+            not_statement {
+              statement {
+                ip_set_reference_statement {
+                  arn = aws_wafv2_ip_set.local_council_allowed_ips[0].arn
+                }
+              }
+            }
+          }
+        }
+      }
+
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "waf-block-local-council-non-allowed-ip"
+        sampled_requests_enabled   = true
+      }
+    }
+  }
 }
 
 resource "aws_wafv2_ip_set" "allowed_ips" {
@@ -608,6 +663,16 @@ resource "aws_wafv2_ip_set" "allowed_ips" {
   scope              = "CLOUDFRONT"
   ip_address_version = "IPV4"
   addresses          = var.ip_allowlist
+}
+
+resource "aws_wafv2_ip_set" "local_council_allowed_ips" {
+  count    = var.local_council_ip_restriction != null ? 1 : 0
+  provider = aws.us-east-1
+
+  name               = "waf-local-council-allowed-ip-set-${var.environment_name}"
+  scope              = "CLOUDFRONT"
+  ip_address_version = "IPV4"
+  addresses          = var.local_council_ip_restriction.allowlist
 }
 
 resource "aws_wafv2_ip_set" "detectify_ips" {
