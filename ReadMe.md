@@ -216,7 +216,7 @@ The terraform will applied when your PR is merged.
 
 If there are problems, it may be necessary to make updates manually from the terminal using `terrform apply`, but we should aim to apply terraform via the git pipeline where possible.
 
-In production, `IP_RESTRICTIONS_ON` controls the global CloudFront IP restriction. The local council hostname remains restricted to the same IPv4 allowlist when the global restriction is disabled. Detectify scanner IPs are allowed by an earlier WAF rule.
+In production, `IP_RESTRICTIONS_ON` controls the global CloudFront IP restriction. When it is disabled, all hostnames except the public landlord hostname remain restricted to the same IPv4 allowlist. Detectify scanner IPs are allowed by an earlier WAF rule.
 
 ### Webapp service scaling
 

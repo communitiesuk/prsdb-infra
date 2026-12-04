@@ -109,8 +109,8 @@ module "frontdoor" {
   load_balancer_certificate_arn = module.certificates.load_balancer_certificate_arn
   ip_allowlist                  = local.ip_allowlist
   local_council_ip_restriction = {
-    host      = local.search_landlord_host
-    allowlist = local.council_ip_allowlist
+    public_host = local.app_host
+    allowlist   = local.council_ip_allowlist
   }
   ip_restriction_redirect_url    = "https://www.gov.uk/guidance/register-your-rental-property-service-guidance-for-landlords"
   detectify_ips                  = local.detectify_ips

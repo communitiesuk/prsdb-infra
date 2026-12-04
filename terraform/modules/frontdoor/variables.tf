@@ -100,10 +100,10 @@ variable "ip_allowlist" {
 }
 
 variable "local_council_ip_restriction" {
-  description = "Council hostname and allowed IPv4 CIDRs; null disables the council-specific restriction"
+  description = "Public landlord hostname and allowed IPv4 CIDRs for all other hosts; null disables the restriction"
   type = object({
-    host      = string
-    allowlist = list(string)
+    public_host = string
+    allowlist   = list(string)
   })
   default = null
 }

@@ -31,8 +31,8 @@ run "council_restricted_when_global_restriction_disabled" {
   variables {
     ip_allowlist = []
     local_council_ip_restriction = {
-      host      = "council.example.gov.uk"
-      allowlist = ["192.0.2.1/32"]
+      public_host = "register.example.gov.uk"
+      allowlist   = ["192.0.2.1/32"]
     }
   }
 
@@ -52,31 +52,80 @@ run "council_restricted_when_global_restriction_disabled" {
   }
 
   assert {
-    condition = one([
-      for r in aws_wafv2_web_acl.main.rule : r if r.name == "local-council-ip-allowlist"
-    ]).statement[0].and_statement[0].statement[0].regex_match_statement[0].regex_string == "^council\\.example\\.gov\\.uk(:443)?$"
-    error_message = "The council rule must match only the configured hostname, including an optional HTTPS port."
+    condition = length([
+      for s in one([
+        for r in aws_wafv2_web_acl.main.rule : r if r.name == "local-council-ip-allowlist"
+      ]).statement[0].and_statement[0].statement : s
+      if try(length(s.not_statement[0].statement[0].regex_match_statement) == 1, false)
+    ]) == 1
+    error_message = "The rule must exclude the landlord hostname using a NOT statement."
+  }
+
+  assert {
+    condition = try(one(one(one([
+      for s in one([
+        for r in aws_wafv2_web_acl.main.rule : r if r.name == "local-council-ip-allowlist"
+      ]).statement[0].and_statement[0].statement : s
+      if try(length(s.not_statement[0].statement[0].regex_match_statement) == 1, false)
+      ]).not_statement[0].statement[0].regex_match_statement[0].field_to_match).single_header).name == "host" && one(one([
+      for s in one([
+        for r in aws_wafv2_web_acl.main.rule : r if r.name == "local-council-ip-allowlist"
+      ]).statement[0].and_statement[0].statement : s
+      if try(length(s.not_statement[0].statement[0].regex_match_statement) == 1, false)
+    ]).not_statement[0].statement[0].regex_match_statement[0].text_transformation).type == "LOWERCASE", false)
+    error_message = "The landlord hostname exception must match the Host header case-insensitively."
   }
 
   assert {
     condition = alltrue([
-      for host in ["council.example.gov.uk", "COUNCIL.EXAMPLE.GOV.UK:443"] :
-      can(regex(one([
-        for r in aws_wafv2_web_acl.main.rule : r if r.name == "local-council-ip-allowlist"
-      ]).statement[0].and_statement[0].statement[0].regex_match_statement[0].regex_string, lower(host)))
-      ]) && !can(regex(one([
-        for r in aws_wafv2_web_acl.main.rule : r if r.name == "local-council-ip-allowlist"
-    ]).statement[0].and_statement[0].statement[0].regex_match_statement[0].regex_string, "register.example.gov.uk"))
-    error_message = "The host expression must match the council hostname but not the landlord hostname."
+      for host in ["register.example.gov.uk", "REGISTER.EXAMPLE.GOV.UK:443", "register.example.gov.uk:80", "register.example.gov.uk.", "register.example.gov.uk.:443", "register.example.gov.uk.:80"] :
+      can(regex(try(one([
+        for s in one([
+          for r in aws_wafv2_web_acl.main.rule : r if r.name == "local-council-ip-allowlist"
+        ]).statement[0].and_statement[0].statement : s
+        if try(length(s.not_statement[0].statement[0].regex_match_statement) == 1, false)
+      ]).not_statement[0].statement[0].regex_match_statement[0].regex_string, "^$"), lower(host)))
+      ]) && alltrue([
+      for host in ["council.example.gov.uk", "council.example.gov.uk.", "example.cloudfront.net", "register.example.gov.uk.attacker.example", "sub.register.example.gov.uk", "register.example.gov.uk:8080"] :
+      !can(regex(try(one([
+        for s in one([
+          for r in aws_wafv2_web_acl.main.rule : r if r.name == "local-council-ip-allowlist"
+        ]).statement[0].and_statement[0].statement : s
+        if try(length(s.not_statement[0].statement[0].regex_match_statement) == 1, false)
+      ]).not_statement[0].statement[0].regex_match_statement[0].regex_string, ".*"), lower(host)))
+    ])
+    error_message = "Only the exact landlord hostname, with an optional trailing dot or standard HTTP(S) port, should be exempt."
   }
 
   assert {
-    condition = length(one([
+    condition = length([
       for s in one([
         for r in aws_wafv2_web_acl.main.rule : r if r.name == "local-council-ip-allowlist"
-      ]).statement[0].and_statement[0].statement : s if length(s.not_statement) > 0
-    ]).not_statement[0].statement[0].ip_set_reference_statement) == 1
+      ]).statement[0].and_statement[0].statement : s
+      if try(length(s.not_statement[0].statement[0].ip_set_reference_statement) == 1, false)
+    ]) == 1
     error_message = "The council rule must block requests whose IP is not in the council IP set."
+  }
+
+  assert {
+    condition = alltrue([
+      for request in [
+        { host = "register.example.gov.uk", ip = "198.51.100.1/32", blocked = false },
+        { host = "council.example.gov.uk", ip = "198.51.100.1/32", blocked = true },
+        { host = "council.example.gov.uk.", ip = "198.51.100.1/32", blocked = true },
+        { host = "example.cloudfront.net", ip = "198.51.100.1/32", blocked = true },
+        { host = "council.example.gov.uk", ip = "192.0.2.1/32", blocked = false },
+        ] : (
+        !contains(aws_wafv2_ip_set.local_council_allowed_ips[0].addresses, request.ip) &&
+        !can(regex(try(one([
+          for s in one([
+            for r in aws_wafv2_web_acl.main.rule : r if r.name == "local-council-ip-allowlist"
+          ]).statement[0].and_statement[0].statement : s
+          if try(length(s.not_statement[0].statement[0].regex_match_statement) == 1, false)
+        ]).not_statement[0].statement[0].regex_match_statement[0].regex_string, ".*"), lower(request.host)))
+      ) == request.blocked
+    ])
+    error_message = "The restriction must block non-allowlisted IPs on non-landlord hosts only."
   }
 
   assert {
@@ -102,8 +151,8 @@ run "council_restricted_when_global_restriction_enabled" {
   variables {
     ip_allowlist = ["192.0.2.1/32"]
     local_council_ip_restriction = {
-      host      = "council.example.gov.uk"
-      allowlist = ["192.0.2.1/32"]
+      public_host = "register.example.gov.uk"
+      allowlist   = ["192.0.2.1/32"]
     }
   }
 
