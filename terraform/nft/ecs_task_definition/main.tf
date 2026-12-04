@@ -163,6 +163,10 @@ locals {
       value = "${data.aws_ssm_parameter.valkey_endpoint.value}:${data.aws_ssm_parameter.valkey_port.value}"
     },
     {
+      name  = "ELASTICACHE_CLUSTER_NODES"
+      value = "${data.aws_ssm_parameter.valkey_endpoint.value}:${data.aws_ssm_parameter.valkey_port.value}"
+    },
+    {
       name  = "ELASTICACHE_USERNAME"
       value = data.aws_ssm_parameter.valkey_username.value
     },
@@ -204,7 +208,7 @@ locals {
     },
     {
       name  = "SPRING_PROFILES_ACTIVE"
-      value = "default, ${local.environment_name}"
+      value = "default, ${local.environment_name}, redis-cluster"
     },
     {
       name  = "BETA_FEEDBACK_TEAM_EMAIL_ADDRESS"
