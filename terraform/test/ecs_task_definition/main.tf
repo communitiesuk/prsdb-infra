@@ -138,6 +138,10 @@ locals {
       value = data.aws_ssm_parameter.redis_port.value
     },
     {
+      name  = "SPRING_DATA_REDIS_CLUSTER_NODES"
+      value = "${data.aws_ssm_parameter.valkey_endpoint.value}:${data.aws_ssm_parameter.valkey_port.value}"
+    },
+    {
       name  = "ELASTICACHE_CLUSTER_NODES"
       value = "${data.aws_ssm_parameter.valkey_endpoint.value}:${data.aws_ssm_parameter.valkey_port.value}"
     },
