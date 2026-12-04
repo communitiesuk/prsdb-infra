@@ -200,6 +200,7 @@ data "aws_cloudfront_response_headers_policy" "main" {
   name = "Managed-SecurityHeadersPolicy"
 }
 
+# TODO: PDJB-2217 - Make the copy of this policy forward the same headers
 resource "aws_cloudfront_origin_request_policy" "main" {
   name = var.environment_name
 
@@ -207,8 +208,14 @@ resource "aws_cloudfront_origin_request_policy" "main" {
     cookie_behavior = "all"
   }
 
+  # Only forward the headers the app needs. Forwarding all viewer headers let clients send headers such as
+  # X-Forwarded-Host (used by Spring to build redirect URLs), Accept-Language and If-* conditional headers.
+  # CloudFront always sends Content-Type, Content-Length, X-Forwarded-For and a normalised Accept-Encoding.
   headers_config {
-    header_behavior = "allViewer"
+    header_behavior = "whitelist"
+    headers {
+      items = ["Accept", "Host", "Referer", "User-Agent"]
+    }
   }
 
   query_strings_config {
