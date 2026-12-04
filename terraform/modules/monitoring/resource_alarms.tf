@@ -300,12 +300,10 @@ locals {
   alb_4xx_error_rate_alarms = {
     critical = {
       threshold     = 0.75
-      description   = "75%"
       sns_topic_arn = aws_sns_topic.critical_alarm_sns_topic.arn
     }
     non-critical = {
-      threshold     = 0.1
-      description   = "10%"
+      threshold     = 0.2
       sns_topic_arn = aws_sns_topic.non_critical_alarm_sns_topic.arn
     }
   }
@@ -315,7 +313,7 @@ resource "aws_cloudwatch_metric_alarm" "alb_4xx_errors" {
   for_each = local.alb_4xx_error_rate_alarms
 
   alarm_name          = "${var.alb_name}-4xx-error-rate-${each.key}"
-  alarm_description   = "At least 10 4xx responses from the target, making up at least ${each.value.description} of ALB requests, in a minute"
+  alarm_description   = "At least 125 4xx responses from the target, making up at least ${format("%.0f%%", each.value.threshold * 100)} of ALB requests, in 5 minutes"
   comparison_operator = "GreaterThanOrEqualToThreshold"
   evaluation_periods  = 1
   threshold           = each.value.threshold
@@ -323,7 +321,7 @@ resource "aws_cloudwatch_metric_alarm" "alb_4xx_errors" {
 
   metric_query {
     id          = "error_rate"
-    expression  = "IF(errors_filled >= 10, errors_filled / requests, 0)"
+    expression  = "IF(errors_filled >= 125, errors_filled / requests, 0)"
     label       = "4xx error rate"
     return_data = true
   }
@@ -340,7 +338,7 @@ resource "aws_cloudwatch_metric_alarm" "alb_4xx_errors" {
     metric {
       metric_name = "HTTPCode_Target_4XX_Count"
       namespace   = "AWS/ApplicationELB"
-      period      = 60
+      period      = 300
       stat        = "Sum"
 
       dimensions = {
@@ -355,7 +353,7 @@ resource "aws_cloudwatch_metric_alarm" "alb_4xx_errors" {
     metric {
       metric_name = "RequestCount"
       namespace   = "AWS/ApplicationELB"
-      period      = 60
+      period      = 300
       stat        = "Sum"
 
       dimensions = {
