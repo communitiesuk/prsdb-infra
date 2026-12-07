@@ -8,54 +8,59 @@ variable "environment_name" {
 }
 
 variable "redis_password" {
-  description = "password for elasticache"
+  description = "Redis auth token and password for the Valkey user."
   type        = string
   sensitive   = true
 }
 
 variable "highly_available" {
   type        = bool
-  description = "Whether or not to make redis highly available (whether to have replicas or not)."
+  description = "Whether the existing Redis replication group has a replica."
 }
 
 variable "node_type" {
   type        = string
-  description = "The type of node for the redis elasticache."
+  description = "Instance type of the existing Redis replication group."
 }
 
 variable "redis_port" {
   type        = number
-  description = "The network port redis runs on"
+  description = "Port of the existing Redis replication group."
 }
 
 variable "redis_subnet_group_name" {
   type        = string
-  description = "The name of the subnet group associated with the VPC that redis needs to be in."
-}
-
-variable "snapshot_retention_limit" {
-  type        = number
-  description = "The number of days the automatic cache cluster snapshots are retained before being deleted. If 0 then backups are turned off"
+  description = "Subnet group of the existing Redis replication group."
 }
 
 variable "backup_window" {
   type        = string
-  description = "Backup window for redis."
+  description = "Backup window for the existing Redis replication group."
   default     = "02:30-03:30"
 }
 
 variable "maintenance_window" {
   type        = string
-  description = "Maintenance window for redis."
+  description = "Maintenance window for the existing Redis replication group."
   default     = "sun:23:00-mon:01:30"
+}
+
+variable "cloudwatch_log_expiration_days" {
+  type        = number
+  description = "Number of days to retain Redis slow logs."
+}
+
+variable "redis_subnet_ids" {
+  type        = list(string)
+  description = "IDs of the isolated subnets for the serverless cache endpoint."
+}
+
+variable "snapshot_retention_limit" {
+  type        = number
+  description = "Days to retain automatic snapshots for Redis and Valkey; 0 disables automatic snapshots."
 }
 
 variable "vpc_id" {
   type        = string
   description = "The ID of the VPC to be associated with"
-}
-
-variable "cloudwatch_log_expiration_days" {
-  type        = number
-  description = "Number of days to retain cloudwatch logs for"
 }

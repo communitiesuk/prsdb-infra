@@ -1,5 +1,5 @@
 locals {
-  backup_plan_enabled = var.point_in_time_recovery_enabled
+  backup_plan_enabled = var.point_in_time_recovery_enabled || var.cross_region_copy_enabled
 }
 
 resource "aws_backup_plan" "main" {
@@ -21,6 +21,30 @@ resource "aws_backup_plan" "main" {
 
       lifecycle {
         delete_after = var.backup_retention_days
+      }
+    }
+  }
+
+  dynamic "rule" {
+    for_each = var.cross_region_copy_enabled ? [1] : []
+
+    content {
+      rule_name         = "daily-snapshot"
+      target_vault_name = aws_backup_vault.main.name
+      schedule          = "cron(0 6 * * ? *)"
+      start_window      = 60
+      completion_window = 1440
+
+      lifecycle {
+        delete_after = var.backup_retention_days
+      }
+
+      copy_action {
+        destination_vault_arn = aws_backup_vault.eu_west_1.arn
+
+        lifecycle {
+          delete_after = var.backup_retention_days
+        }
       }
     }
   }

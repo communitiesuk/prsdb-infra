@@ -70,6 +70,8 @@ run "scheduled_actions" {
     outputs = {
       redis_cluster_ids       = ["production-redis-001"]
       redis_security_group_id = "sg-12345678"
+      redis_port              = 6379
+      serverless_cache_name   = "production-prsdb-cache"
     }
   }
 
@@ -107,6 +109,8 @@ run "configured_deadlines" {
     outputs = {
       redis_cluster_ids       = ["production-redis-001"]
       redis_security_group_id = "sg-12345678"
+      redis_port              = 6379
+      serverless_cache_name   = "production-prsdb-cache"
     }
   }
 
