@@ -48,7 +48,7 @@ locals {
 
   scheduled_tasks = jsondecode(file("${path.module}/scheduled_tasks.json"))
 
-  ip_allowlist = var.ip_restrictions_on ? [
+  council_ip_allowlist = [
     # Softwire
     "31.221.86.178/32",
     "167.98.33.82/32",
@@ -62,7 +62,8 @@ locals {
     "4.158.35.41/32",
     # XBP
     "81.128.224.18/32",
-  ] : []
+  ]
+  ip_allowlist = var.ip_restrictions_on ? local.council_ip_allowlist : []
   detectify_ips = [
     "52.17.9.21/32",
     "52.17.98.131/32",
@@ -105,10 +106,14 @@ module "frontdoor" {
     local.app_host,
     local.search_landlord_host,
   ]
-  load_balancer_domain_name      = local.load_balancer_domain_name
-  cloudfront_certificate_arn     = module.certificates.cloudfront_certificate_arn
-  load_balancer_certificate_arn  = module.certificates.load_balancer_certificate_arn
-  ip_allowlist                   = local.ip_allowlist
+  load_balancer_domain_name     = local.load_balancer_domain_name
+  cloudfront_certificate_arn    = module.certificates.cloudfront_certificate_arn
+  load_balancer_certificate_arn = module.certificates.load_balancer_certificate_arn
+  ip_allowlist                  = local.ip_allowlist
+  local_council_ip_restriction = {
+    public_host = local.app_host
+    allowlist   = local.council_ip_allowlist
+  }
   ip_restriction_redirect_url    = "https://www.gov.uk/guidance/register-your-rental-property-service-guidance-for-landlords"
   detectify_ips                  = local.detectify_ips
   cloudwatch_log_expiration_days = local.cloudwatch_log_expiration_days

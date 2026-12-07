@@ -11,5 +11,6 @@
   "cookies",
   "maintenance",
   ".well-known",
-  "system-operator"
+  "system-operator",
+  "cross-site-entry"
 ]
