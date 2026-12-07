@@ -12,6 +12,22 @@ resource "aws_cloudwatch_log_metric_filter" "assume_role_with_saml" {
   }
 }
 
+resource "aws_cloudwatch_log_metric_filter" "root_account_usage" {
+  log_group_name = module.cloudtrail_cloudwatch_group.name
+  name           = "${var.environment_name}-root-account-usage"
+  pattern        = <<EOT
+    {($.userIdentity.type = "Root") &&
+     ($.userIdentity.invokedBy NOT EXISTS) &&
+     ($.eventType != "AwsServiceEvent")}
+  EOT
+
+  metric_transformation {
+    name      = "${var.environment_name}-root-account-usage"
+    namespace = "LogMetrics"
+    value     = "1"
+  }
+}
+
 resource "aws_cloudwatch_log_metric_filter" "unauthorized_api_calls" {
   log_group_name = module.cloudtrail_cloudwatch_group.name
   name           = "unauthorized-api-calls-${var.environment_name}"
