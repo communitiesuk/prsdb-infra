@@ -1,3 +1,16 @@
+variable "valkey_alarm_thresholds" {
+  description = "Provisional Serverless warning thresholds in bytes and ECPUs per minute; review after representative usage."
+  type = object({
+    bytes       = number
+    ecpu_minute = number
+  })
+  default = {
+    bytes       = 150000000
+    ecpu_minute = 20000
+  }
+  nullable = false
+}
+
 variable "ssl_certs_created" {
   description = "Indicates whether ssl certificates have already been manually created"
   type        = bool

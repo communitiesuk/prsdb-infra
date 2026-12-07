@@ -18,3 +18,21 @@ resource "aws_cloudcontrolapi_resource" "backup_vault_tiering" {
     ]
   })
 }
+
+resource "aws_cloudcontrolapi_resource" "backup_vault_eu_west_1_tiering" {
+  provider = aws.eu-west-1
+
+  type_name = "AWS::Backup::TieringConfiguration"
+
+  desired_state = jsonencode({
+    TieringConfigurationName = "prsdb_backup_vault_${var.environment_name}"
+    BackupVaultName          = aws_backup_vault.eu_west_1.name
+    ResourceSelection = [
+      {
+        ResourceType              = "S3"
+        Resources                 = ["*"]
+        TieringDownSettingsInDays = local.tiering_down_after_days
+      },
+    ]
+  })
+}

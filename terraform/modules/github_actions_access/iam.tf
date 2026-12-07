@@ -326,6 +326,18 @@ data "aws_iam_policy_document" "performance_runner_access" {
 
   statement {
     effect    = "Allow"
+    actions   = ["rds:DescribeDBInstances"]
+    resources = ["*"]
+  }
+
+  statement {
+    effect    = "Allow"
+    actions   = ["rds:ModifyDBInstance"]
+    resources = ["arn:aws:rds:eu-west-2:${data.aws_caller_identity.current.account_id}:db:${var.environment_name}-database"]
+  }
+
+  statement {
+    effect    = "Allow"
     actions   = ["application-autoscaling:DescribeScalableTargets"]
     resources = ["*"]
 

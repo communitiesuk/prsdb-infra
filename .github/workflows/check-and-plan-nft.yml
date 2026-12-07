@@ -1,6 +1,7 @@
 name: Check and Plan - NFT
 on:
   pull_request:
+    types: [opened, synchronize, reopened]
     branches:
       - nft
 
