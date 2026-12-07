@@ -97,46 +97,56 @@ resource "aws_cloudfront_distribution" "main" {
       function_arn = aws_cloudfront_function.url_rewriter.arn
     }
   }
-
   custom_error_response {
-    error_code         = 501
-    response_code      = 501
-    response_page_path = "/maintenance"
+    error_code            = 500
+    error_caching_min_ttl = 0
   }
 
   custom_error_response {
-    error_code         = 502
-    response_code      = 502
-    response_page_path = "/maintenance"
+    error_code            = 501
+    error_caching_min_ttl = 0
+    response_code         = 501
+    response_page_path    = "/maintenance"
   }
 
   custom_error_response {
-    error_code         = 503
-    response_code      = 503
-    response_page_path = "/maintenance"
+    error_code            = 502
+    error_caching_min_ttl = 0
+    response_code         = 502
+    response_page_path    = "/maintenance"
   }
 
   custom_error_response {
-    error_code         = 504
-    response_code      = 504
-    response_page_path = "/maintenance"
+    error_code            = 503
+    error_caching_min_ttl = 0
+    response_code         = 503
+    response_page_path    = "/maintenance"
+  }
+
+  custom_error_response {
+    error_code            = 504
+    error_caching_min_ttl = 0
+    response_code         = 504
+    response_page_path    = "/maintenance"
   }
 
   dynamic "custom_error_response" {
     for_each = var.maintenance_mode_on ? ["this"] : []
     content {
-      error_code         = 404
-      response_code      = 200
-      response_page_path = "/maintenance"
+      error_code            = 404
+      error_caching_min_ttl = 0
+      response_code         = 200
+      response_page_path    = "/maintenance"
     }
   }
 
   dynamic "custom_error_response" {
     for_each = var.maintenance_mode_on ? ["this"] : []
     content {
-      error_code         = 403
-      response_code      = 200
-      response_page_path = "/maintenance"
+      error_code            = 403
+      error_caching_min_ttl = 0
+      response_code         = 200
+      response_page_path    = "/maintenance"
     }
   }
 
@@ -165,16 +175,21 @@ resource "aws_cloudfront_distribution" "main" {
 
 resource "aws_cloudfront_cache_policy" "main" {
   name        = var.environment_name
-  min_ttl     = 1
-  default_ttl = 60
+  min_ttl     = 0
+  default_ttl = 0
 
   parameters_in_cache_key_and_forwarded_to_origin {
     cookies_config {
       cookie_behavior = "all"
     }
 
+    # CloudFront always forwards If-* headers to the origin, so include those that can produce a 412 in the cache
+    # key to stop a cached 412 being served to requests without the same header values.
     headers_config {
-      header_behavior = "none"
+      header_behavior = "whitelist"
+      headers {
+        items = ["If-Match", "If-Unmodified-Since"]
+      }
     }
 
     query_strings_config {
@@ -190,6 +205,7 @@ data "aws_cloudfront_response_headers_policy" "main" {
   name = "Managed-SecurityHeadersPolicy"
 }
 
+# TODO: PDJB-2217 - Make the copy of this policy forward the same headers
 resource "aws_cloudfront_origin_request_policy" "main" {
   name = var.environment_name
 
@@ -197,8 +213,12 @@ resource "aws_cloudfront_origin_request_policy" "main" {
     cookie_behavior = "all"
   }
 
+  # Only forward the headers the app needs, e.g. to stop clients setting X-Forwarded-Host.
   headers_config {
-    header_behavior = "allViewer"
+    header_behavior = "whitelist"
+    headers {
+      items = ["Accept", "Host", "Referer", "User-Agent"]
+    }
   }
 
   query_strings_config {

@@ -42,14 +42,42 @@ variable "database_allocated_storage" {
   type        = number
 }
 
+variable "database_max_allocated_storage" {
+  description = "Maximum RDS storage in GiB, or null when autoscaling is disabled."
+  type        = number
+  default     = null
+}
+
 variable "backup_replication_kms_key_arn" {
   description = "ARN of the KMS key encrypting cross-region replicated RDS automated backups"
   type        = string
 }
 
-variable "elasticache_cluster_ids" {
-  description = "IDs of ElastiCache clusters to create alarms for"
+variable "elasticache_serverless_cache_names" {
+  description = "Names of ElastiCache Serverless caches to create alarms for"
   type        = set(string)
+  default     = []
+}
+
+variable "elasticache_cluster_ids" {
+  description = "IDs of existing Redis clusters to create alarms for"
+  type        = set(string)
+  default     = []
+}
+
+variable "elasticache_serverless_alarm_thresholds" {
+  description = "Provisional warning thresholds in bytes and ECPUs per minute; review after representative usage."
+  type = object({
+    bytes       = number
+    ecpu_minute = number
+  })
+  validation {
+    condition = var.elasticache_serverless_alarm_thresholds != null ? (
+      var.elasticache_serverless_alarm_thresholds.bytes > 0 &&
+      var.elasticache_serverless_alarm_thresholds.ecpu_minute > 0
+    ) : false
+    error_message = "Serverless cache byte and ECPU alarm thresholds must be provided and positive."
+  }
 }
 
 variable "alb_name" {
