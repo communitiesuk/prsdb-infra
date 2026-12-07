@@ -17,10 +17,33 @@ permissions:
   id-token: write
 
 jobs:
+  check-branch:
+    name: Check workflow was run from the production branch with confirmation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if not run from the production branch
+        if: github.ref != 'refs/heads/production'
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          echo "::error::This workflow must be run from the production branch (was run from $REF)."
+          exit 1
+
+      - name: Fail if not confirmed
+        if: inputs.confirm != 'DANGER'
+        run: |
+          echo "::error::Confirmation must be DANGER."
+          exit 1
+
   validate-inputs:
     name: Validate operator confirmation
+    needs:
+      - check-branch
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' && inputs.confirm == 'DANGER'
+    environment: production
+    if: github.ref == 'refs/heads/production' && inputs.confirm == 'DANGER'
+    outputs:
+      ip-restrictions-on: ${{ vars.IP_RESTRICTIONS_ON == 'true' }}
     steps:
       - name: Record change summary
         env:
@@ -29,12 +52,16 @@ jobs:
           # See https://docs.github.com/en/actions/reference/security/secure-use#use-an-intermediate-environment-variable
           CHANGE_REASON: ${{ inputs.reason }}
           TRIGGERED_BY: ${{ github.actor }}
+          IP_RESTRICTIONS_ON: ${{ vars.IP_RESTRICTIONS_ON == 'true' }}
+          COMMIT_SHA: ${{ github.sha }}
         run: |
           {
             echo "## Maintenance mode change"
             echo ""
             echo "- Environment: production"
+            echo "- Branch: production ($COMMIT_SHA)"
             echo "- Maintenance mode: true"
+            echo "- IP restrictions: $IP_RESTRICTIONS_ON"
             echo "- Reason: $CHANGE_REASON"
             echo "- Triggered by: $TRIGGERED_BY"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -43,12 +70,17 @@ jobs:
     name: Apply production with maintenance mode on
     needs:
       - validate-inputs
-    if: github.ref == 'refs/heads/main' && inputs.confirm == 'DANGER'
+    if: github.ref == 'refs/heads/production' && inputs.confirm == 'DANGER'
     uses: ./.github/workflows/apply.yml
     with:
       environment: production
       aws-account-id: "879161327637"
       maintenance-mode-on: true
+      ip-restrictions-on: ${{ needs.validate-inputs.outputs.ip-restrictions-on == 'true' }}
+      # maintenance_mode_on only affects the CloudFront distribution, so restrict the apply to it
+      # this means any other hotfixes made on prod will not be applied by this workflow
+      terraform-targets: module.frontdoor.aws_cloudfront_distribution.main
+      refresh-task-definitions: false
     secrets: inherit
 
   notify-manual-variable-update:
@@ -56,7 +88,7 @@ jobs:
     needs:
       - apply
     runs-on: ubuntu-latest
-    if: needs.apply.result == 'success' && github.ref == 'refs/heads/main' && inputs.confirm == 'DANGER'
+    if: needs.apply.result == 'success' && github.ref == 'refs/heads/production' && inputs.confirm == 'DANGER'
     steps:
       - name: Send Slack warning
         uses: slackapi/slack-github-action@v1.26.0
