@@ -13,7 +13,6 @@ on:
       image-uri:
         type: string
         description: 'The URI of the docker image for the task definition'
-
 permissions:
   id-token: write
   contents: read
@@ -91,6 +90,12 @@ jobs:
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.9.1
+
+      - name: Check for active NFT performance tests
+        if: inputs.environment == 'nft' && github.repository == 'communitiesuk/prsdb-infra'
+        run: bash scripts/check-nft-workflows.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Terraform Init
         run: terraform init -input=false

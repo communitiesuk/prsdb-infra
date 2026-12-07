@@ -1,6 +1,7 @@
 name: Check and Plan - Production
 on:
   pull_request:
+    types: [opened, synchronize, reopened]
     branches:
       - production
 

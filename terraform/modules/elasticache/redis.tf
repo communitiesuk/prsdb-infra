@@ -7,14 +7,15 @@ locals {
 }
 
 resource "aws_elasticache_replication_group" "main" {
-  at_rest_encryption_enabled  = true
-  auth_token                  = var.redis_password
-  auth_token_update_strategy  = "ROTATE"
-  auto_minor_version_upgrade  = true
-  automatic_failover_enabled  = var.highly_available ? true : false
-  description                 = "Redis replication group, consisting of a single node, or a primary node and a replica."
-  engine                      = "redis"
-  engine_version              = "7.1" # Unlike RDS, this should not cause state drift
+  at_rest_encryption_enabled = true
+  auth_token                 = var.redis_password
+  auth_token_update_strategy = "ROTATE"
+  auto_minor_version_upgrade = true
+  automatic_failover_enabled = var.highly_available ? true : false
+  description                = "Redis replication group, consisting of a single node, or a primary node and a replica."
+  engine                     = "redis"
+  # Pin the major and minor version; the provider reports the running patch as engine_version_actual.
+  engine_version              = "7.1"
   final_snapshot_identifier   = "${var.environment_name}-database-final-snapshot"
   maintenance_window          = var.maintenance_window
   multi_az_enabled            = var.highly_available ? true : false
@@ -43,3 +44,28 @@ module "redis_log_group" {
   log_retention_days = var.cloudwatch_log_expiration_days
 }
 
+resource "aws_elasticache_user" "webapp" {
+  user_id       = "${var.environment_name}-prsdb-webapp"
+  user_name     = "${var.environment_name}-prsdb-webapp"
+  engine        = "valkey"
+  access_string = "on ~* +@all"
+  passwords     = [var.redis_password]
+}
+
+resource "aws_elasticache_user_group" "webapp" {
+  user_group_id = "${var.environment_name}-prsdb-webapp"
+  engine        = "valkey"
+  user_ids      = [aws_elasticache_user.webapp.user_id]
+}
+
+resource "aws_elasticache_serverless_cache" "main" {
+  name                     = "${var.environment_name}-prsdb-cache"
+  engine                   = "valkey"
+  major_engine_version     = "8"
+  connection_type          = "vpc"
+  subnet_ids               = var.redis_subnet_ids
+  security_group_ids       = [aws_security_group.redis.id]
+  user_group_id            = aws_elasticache_user_group.webapp.user_group_id
+  snapshot_retention_limit = var.snapshot_retention_limit
+  daily_snapshot_time      = "02:30"
+}

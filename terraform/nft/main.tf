@@ -44,7 +44,8 @@ locals {
   load_balancer_domain_name = "${local.environment_name}.lb.register-home-to-rent.test.communities.gov.uk"
 
   cloudwatch_log_expiration_days = 60
-  database_allocated_storage     = 50
+  database_allocated_storage     = 100
+  database_max_allocated_storage = 500
 
   scheduled_tasks = jsondecode(file("${path.module}/scheduled_tasks.json"))
 
@@ -224,6 +225,7 @@ module "database" {
   database_password                       = module.secrets.database_password.result
   database_port                           = local.database_port
   allocated_storage                       = local.database_allocated_storage
+  max_allocated_storage                   = local.database_max_allocated_storage
   backup_retention_period                 = 7
   db_subnet_group_name                    = module.networking.db_subnet_group_name
   instance_class                          = "db.t4g.small"
@@ -243,6 +245,7 @@ module "redis" {
   redis_password                 = module.secrets.redis_password.result
   redis_port                     = local.redis_port
   redis_subnet_group_name        = module.networking.redis_subnet_group_name
+  redis_subnet_ids               = module.networking.isolated_subnets[*].id
   snapshot_retention_limit       = 7
   vpc_id                         = module.networking.vpc.id
   cloudwatch_log_expiration_days = local.cloudwatch_log_expiration_days
@@ -258,7 +261,8 @@ module "ecs_service" {
   availability_zone_rebalancing   = "ENABLED"
   application_port                = local.application_port
   database_port                   = local.database_port
-  redis_port                      = local.redis_port
+  redis_port                      = module.redis.redis_port
+  valkey_port                     = module.redis.valkey_reader_port
   lb_target_group_arn             = module.frontdoor.load_balancer.target_group_arn
   lb_security_group_id            = module.frontdoor.load_balancer.security_group_id
   db_security_group_id            = module.database.rds_security_group_id
@@ -296,10 +300,15 @@ module "backup" {
   count  = var.task_definition_created ? 1 : 0
   source = "../modules/backup"
 
+  providers = {
+    aws.eu-west-1 = aws.eu-west-1
+  }
+
   environment_name                 = local.environment_name
   s3_bucket_arns                   = var.task_definition_created ? [module.file_upload[0].safe_bucket_arn] : []
   backup_retention_days            = 7
   point_in_time_recovery_enabled   = true
+  cross_region_copy_enabled        = true
   non_critical_alarm_sns_topic_arn = var.task_definition_created ? module.monitoring[0].non_critical_alarm_sns_topic_arn : null
 }
 
@@ -311,26 +320,29 @@ module "monitoring" {
     aws.us-east-1 = aws.us-east-1
   }
 
-  environment_name                 = local.environment_name
-  cloudwatch_log_expiration_days   = local.cloudwatch_log_expiration_days
-  critical_alarm_email_address     = var.critical_alarm_email_address
-  non_critical_alarm_email_address = var.non_critical_alarm_email_address
-  alb_name                         = module.frontdoor.load_balancer.name
-  alb_arn_suffix                   = module.frontdoor.load_balancer.arn_suffix
-  alb_target_group_arn_suffix      = module.frontdoor.load_balancer.target_group_arn_suffix
-  ecs_cluster_name                 = var.task_definition_created ? module.ecs_service[0].ecs_cluster_name : ""
-  ecs_service_name                 = var.task_definition_created ? module.ecs_service[0].ecs_service_name : ""
-  webapp_scaling_min_capacity      = var.webapp_scaling_min_capacity
-  webapp_scaling_max_capacity      = var.webapp_scaling_max_capacity
-  elasticache_cluster_ids          = toset(module.redis.redis_cluster_ids)
-  database_allocated_storage       = local.database_allocated_storage
-  database_identifier              = module.database.database_identifier
-  backup_replication_kms_key_arn   = module.database.backup_replication_kms_key_arn
-  webapp_ecs_task_role_name        = module.ecr.webapp_ecs_task_role_name
-  enable_kms_cloudtrail_events     = var.enable_kms_cloudtrail_events
-  backup_vault_kms_key_arns        = var.task_definition_created ? module.backup[0].backup_vault_kms_key_arns : []
-  backup_role_arn                  = var.task_definition_created ? module.backup[0].backup_role_arn : ""
-  backed_up_s3_bucket_names        = var.task_definition_created ? [module.file_upload[0].safe_bucket_name] : []
+  elasticache_serverless_cache_names      = toset([module.redis.serverless_cache_name])
+  elasticache_serverless_alarm_thresholds = var.valkey_alarm_thresholds
+  environment_name                        = local.environment_name
+  cloudwatch_log_expiration_days          = local.cloudwatch_log_expiration_days
+  critical_alarm_email_address            = var.critical_alarm_email_address
+  non_critical_alarm_email_address        = var.non_critical_alarm_email_address
+  alb_name                                = module.frontdoor.load_balancer.name
+  alb_arn_suffix                          = module.frontdoor.load_balancer.arn_suffix
+  alb_target_group_arn_suffix             = module.frontdoor.load_balancer.target_group_arn_suffix
+  ecs_cluster_name                        = var.task_definition_created ? module.ecs_service[0].ecs_cluster_name : ""
+  ecs_service_name                        = var.task_definition_created ? module.ecs_service[0].ecs_service_name : ""
+  webapp_scaling_min_capacity             = var.webapp_scaling_min_capacity
+  webapp_scaling_max_capacity             = var.webapp_scaling_max_capacity
+  elasticache_cluster_ids                 = toset(module.redis.redis_cluster_ids)
+  database_allocated_storage              = local.database_allocated_storage
+  database_max_allocated_storage          = local.database_max_allocated_storage
+  database_identifier                     = module.database.database_identifier
+  backup_replication_kms_key_arn          = module.database.backup_replication_kms_key_arn
+  webapp_ecs_task_role_name               = module.ecr.webapp_ecs_task_role_name
+  enable_kms_cloudtrail_events            = var.enable_kms_cloudtrail_events
+  backup_vault_kms_key_arns               = var.task_definition_created ? module.backup[0].backup_vault_kms_key_arns : []
+  backup_role_arn                         = var.task_definition_created ? module.backup[0].backup_role_arn : ""
+  backed_up_s3_bucket_names               = var.task_definition_created ? [module.file_upload[0].safe_bucket_name] : []
 }
 
 module "email_queue" {
