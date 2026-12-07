@@ -229,3 +229,8 @@ jobs:
           terraform -chdir=terraform/nft test
           terraform -chdir=terraform/production init -backend=false
           terraform -chdir=terraform/production test
+
+      - name: Test frontdoor IP restrictions
+        run: |
+          terraform -chdir=terraform/production init -backend=false -test-directory=frontdoor-tests
+          terraform -chdir=terraform/production test -test-directory=frontdoor-tests
