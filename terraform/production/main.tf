@@ -60,6 +60,8 @@ locals {
     "172.166.224.214/32",
     # MHCLG
     "4.158.35.41/32",
+    # XBP
+    "81.128.224.18/32",
   ]
   ip_allowlist = var.ip_restrictions_on ? local.council_ip_allowlist : []
   detectify_ips = [
