@@ -44,6 +44,11 @@ output "performance_runner_regional_ip_set_name" {
   value       = try(aws_wafv2_ip_set.performance_runner_regional[0].name, null)
 }
 
+output "cloudfront_distribution_id" {
+  description = "ID of the webapp CloudFront distribution"
+  value       = aws_cloudfront_distribution.main.id
+}
+
 output "cloudfront_dns_name" {
   description = "The domain name of the cloudfront distribution"
   value       = aws_cloudfront_distribution.main.domain_name

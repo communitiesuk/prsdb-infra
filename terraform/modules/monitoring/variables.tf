@@ -80,6 +80,11 @@ variable "elasticache_serverless_alarm_thresholds" {
   }
 }
 
+variable "cloudfront_distribution_id" {
+  description = "ID of the webapp CloudFront distribution for the system health dashboard"
+  type        = string
+}
+
 variable "alb_name" {
   description = "Name of ALB to create alarms for"
   type        = string
@@ -105,6 +110,12 @@ variable "enable_kms_cloudtrail_events" {
   description = "Whether to log KMS  events to CloudTrail"
   default     = true
 }
+variable "webapp_scaling_cpu_target" {
+  description = "CPU utilisation percentage targeted by webapp autoscaling, or null when disabled"
+  type        = number
+  default     = null
+}
+
 variable "webapp_scaling_max_capacity" {
   description = "Maximum webapp task count for scaling alarms, or null when autoscaling is disabled"
   type        = number
