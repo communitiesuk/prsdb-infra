@@ -183,8 +183,13 @@ resource "aws_cloudfront_cache_policy" "main" {
       cookie_behavior = "all"
     }
 
+    # CloudFront always forwards If-* headers to the origin, so include those that can produce a 412 in the cache
+    # key to stop a cached 412 being served to requests without the same header values.
     headers_config {
-      header_behavior = "none"
+      header_behavior = "whitelist"
+      headers {
+        items = ["If-Match", "If-Unmodified-Since"]
+      }
     }
 
     query_strings_config {
@@ -200,6 +205,7 @@ data "aws_cloudfront_response_headers_policy" "main" {
   name = "Managed-SecurityHeadersPolicy"
 }
 
+# TODO: PDJB-2217 - Make the copy of this policy forward the same headers
 resource "aws_cloudfront_origin_request_policy" "main" {
   name = var.environment_name
 
@@ -207,8 +213,12 @@ resource "aws_cloudfront_origin_request_policy" "main" {
     cookie_behavior = "all"
   }
 
+  # Only forward the headers the app needs, e.g. to stop clients setting X-Forwarded-Host.
   headers_config {
-    header_behavior = "allViewer"
+    header_behavior = "whitelist"
+    headers {
+      items = ["Accept", "Host", "Referer", "User-Agent"]
+    }
   }
 
   query_strings_config {
