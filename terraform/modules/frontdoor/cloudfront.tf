@@ -183,8 +183,13 @@ resource "aws_cloudfront_cache_policy" "main" {
       cookie_behavior = "all"
     }
 
+    # CloudFront always forwards If-* headers to the origin, so include those that can produce a 412 in the cache
+    # key to stop a cached 412 being served to requests without the same header values.
     headers_config {
-      header_behavior = "none"
+      header_behavior = "whitelist"
+      headers {
+        items = ["If-Match", "If-Unmodified-Since"]
+      }
     }
 
     query_strings_config {
@@ -208,9 +213,7 @@ resource "aws_cloudfront_origin_request_policy" "main" {
     cookie_behavior = "all"
   }
 
-  # Only forward the headers the app needs. Forwarding all viewer headers let clients send headers such as
-  # X-Forwarded-Host (used by Spring to build redirect URLs), Accept-Language and If-* conditional headers.
-  # CloudFront always sends Content-Type, Content-Length, X-Forwarded-For and a normalised Accept-Encoding.
+  # Only forward the headers the app needs, e.g. to stop clients setting X-Forwarded-Host.
   headers_config {
     header_behavior = "whitelist"
     headers {
