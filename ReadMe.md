@@ -146,6 +146,16 @@ Storage cannot be reduced in place. The free-space alarm uses 10% of the initial
 allocation, not the current autoscaled size; an RDS event warns when the ceiling
 is approached.
 
+The managed performance restore worker removes catalog-discovered public
+`pg_trgm` GiST indexes before dropping `public`, as a mitigation for PostgreSQL's
+[schema-drop cache lookup failure](https://www.postgresql.org/message-id/flat/CAGem3qAM7M7B3DdccpgepRxuoKPd2Y74qJ5NSNRjLiN21dPhgg%40mail.gmail.com).
+Index removal and schema recreation are one transaction: ownership, privilege,
+lock or SQL errors roll back the reset and prevent archive restoration.
+Indexes outside `public` that use a public `pg_trgm` extension cause refusal.
+The subsequent four-worker archive restore is not atomic; failure after reset
+still requires recovery with writers stopped. Successful restore requires the
+two application trigram indexes and no invalid/not-ready public indexes.
+
 ## Accessing deployed infrastructure
 
 ### Connecting to the database

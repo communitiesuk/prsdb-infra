@@ -146,13 +146,61 @@ esac
 log "Other PostgreSQL client sessions: $sessions"
 test "$sessions" = 0 || fail
 
-stage=restore
+stage=schema-reset
 export PGOPTIONS='-c default_transaction_read_only=off -c lock_timeout=15000'
 started="$(date +%s)"
 log "DESTRUCTIVE RESTORE STARTED; pinned archive; four workers"
 psql --no-psqlrc --set ON_ERROR_STOP=1 --quiet \
-  --command 'DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION CURRENT_USER;' \
-  >/tmp/nft-restore-schema-output 2>/tmp/nft-restore-postgres-error || fail
+  >/tmp/nft-restore-schema-output 2>/tmp/nft-restore-postgres-error <<'NFT_SCHEMA_RESET_SQL' || fail
+BEGIN;
+SET LOCAL search_path = pg_catalog;
+DO $reset$
+DECLARE
+  index_name text;
+BEGIN
+  -- Drop GiST indexes before pg_trgm functions (PostgreSQL schema-drop cache bug).
+  IF EXISTS (
+    SELECT 1
+    FROM pg_index i
+    JOIN pg_class c ON c.oid = i.indexrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_opclass o ON o.oid = ANY(i.indclass)
+    JOIN pg_am a ON a.oid = o.opcmethod
+    JOIN pg_depend d ON d.classid = 'pg_opclass'::regclass AND d.objid = o.oid
+      AND d.refclassid = 'pg_extension'::regclass AND d.deptype = 'e'
+    JOIN pg_extension e ON e.oid = d.refobjid
+    JOIN pg_namespace en ON en.oid = e.extnamespace
+    WHERE e.extname = 'pg_trgm' AND a.amname = 'gist'
+      AND en.nspname = 'public' AND n.nspname <> 'public'
+  ) THEN
+    RAISE EXCEPTION 'Schema reset refused: pg_trgm GiST indexes outside public depend on its extension';
+  END IF;
+
+  LOOP
+    SELECT format('%I.%I', n.nspname, c.relname) INTO index_name
+    FROM pg_index i
+    JOIN pg_class c ON c.oid = i.indexrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_opclass o ON o.oid = ANY(i.indclass)
+    JOIN pg_am a ON a.oid = o.opcmethod
+    JOIN pg_depend d ON d.classid = 'pg_opclass'::regclass AND d.objid = o.oid
+      AND d.refclassid = 'pg_extension'::regclass AND d.deptype = 'e'
+    JOIN pg_extension e ON e.oid = d.refobjid
+    WHERE n.nspname = 'public' AND e.extname = 'pg_trgm' AND a.amname = 'gist'
+    ORDER BY EXISTS (SELECT 1 FROM pg_inherits WHERE inhrelid = c.oid), c.oid
+    LIMIT 1;
+    EXIT WHEN NOT FOUND;
+    EXECUTE 'DROP INDEX ' || index_name;
+  END LOOP;
+END
+$reset$;
+DROP SCHEMA public CASCADE;
+CREATE SCHEMA public AUTHORIZATION CURRENT_USER;
+COMMIT;
+NFT_SCHEMA_RESET_SQL
+log "Schema reset committed; pg_trgm GiST indexes removed before schema drop"
+
+stage=restore
 pg_restore --jobs=4 --exit-on-error --no-owner --no-acl --dbname=prsdb "$archive" \
   >/tmp/nft-restore-output 2>/tmp/nft-restore-postgres-error &
 restore_pid=$!
@@ -170,7 +218,16 @@ schema_ok="$(psql --no-psqlrc --set ON_ERROR_STOP=1 --tuples-only --no-align --q
     (SELECT count(*) FROM pg_constraint WHERE conrelid='public.address'::regclass AND contype IN ('p','u','f')) >= 3
     AND (SELECT count(*) FROM pg_constraint WHERE conrelid='public.local_council'::regclass AND contype IN ('p','u')) >= 2
     AND to_regclass('public.address_postcode_idx') IS NOT NULL
+    AND (SELECT count(*) FROM pg_index WHERE indexrelid IN (
+      to_regclass('public.property_ownership_single_line_address_gist_idx'),
+      to_regclass('public.landlord_details_gist_idx')
+    )) = 2
+    AND NOT EXISTS (
+      SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND (NOT i.indisvalid OR NOT i.indisready)
+    )
     AND NOT EXISTS (SELECT 1 FROM flyway_schema_history WHERE NOT success);" \
   2>/tmp/nft-restore-postgres-error)" || fail
 test "$schema_ok" = t || fail
-log "RESTORE TASK PASSED; restored constraints/index and migration history success verified; exact-SHA migration/count checks still required"
+log "RESTORE TASK PASSED; restored constraints/trigram indexes and migration history success verified; exact-SHA migration/count checks still required"
