@@ -21,7 +21,7 @@ resource "aws_appautoscaling_policy" "webapp_cpu" {
   service_namespace  = aws_appautoscaling_target.webapp[0].service_namespace
 
   target_tracking_scaling_policy_configuration {
-    target_value       = 60
+    target_value       = local.webapp_scaling_cpu_target
     scale_out_cooldown = 60
     scale_in_cooldown  = 300
 
@@ -33,6 +33,7 @@ resource "aws_appautoscaling_policy" "webapp_cpu" {
 
 locals {
   webapp_scaling_max_capacity = 15
+  webapp_scaling_cpu_target   = 60
 
   deadline_scaling_actions = merge(
     { for region, date in var.regional_deadlines : "${region}-raise" => {
