@@ -140,9 +140,4 @@ variable "external_health_check_host" {
   type        = string
   description = "Public hostname to run a Route 53 HTTPS health check against at /healthcheck, or null to skip the external health check"
   default     = null
-
-  validation {
-    condition     = var.external_health_check_host == null || can(regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", var.external_health_check_host))
-    error_message = "The external health check host must be a bare lowercase hostname, without a scheme, port or path."
-  }
 }

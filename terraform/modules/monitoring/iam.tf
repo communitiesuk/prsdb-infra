@@ -111,6 +111,23 @@ data "aws_iam_policy_document" "cloudwatch_to_critical_sns_policy_document" {
       values   = [data.aws_caller_identity.current.account_id]
     }
   }
+
+  statement {
+    effect  = "Deny"
+    actions = ["sns:*"]
+    resources = [
+      aws_sns_topic.critical_alarm_sns_topic.arn
+    ]
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
 }
 
 data "aws_iam_policy_document" "cloudwatch_to_non_critical_sns_policy_document" {
@@ -132,6 +149,23 @@ data "aws_iam_policy_document" "cloudwatch_to_non_critical_sns_policy_document" 
       test     = "StringEquals"
       variable = "AWS:SourceAccount"
       values   = [data.aws_caller_identity.current.account_id]
+    }
+  }
+
+  statement {
+    effect  = "Deny"
+    actions = ["sns:*"]
+    resources = [
+      aws_sns_topic.non_critical_alarm_sns_topic.arn
+    ]
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
     }
   }
 }

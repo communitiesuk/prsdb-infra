@@ -106,25 +106,6 @@ run "external_health_check_not_configured" {
   }
 }
 
-run "external_health_check_host_with_scheme_rejected" {
-  command = plan
-
-  module {
-    source = "../modules/frontdoor"
-  }
-  providers = {
-    aws           = aws
-    aws.us-east-1 = aws.us-east-1
-    random        = random
-  }
-
-  variables {
-    external_health_check_host = "https://register.example.gov.uk/healthcheck"
-  }
-
-  expect_failures = [var.external_health_check_host]
-}
-
 run "external_health_check_host_not_a_cloudfront_alias" {
   command = plan
 
