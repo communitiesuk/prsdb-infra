@@ -5,7 +5,7 @@ This repository contains the Terraform configuration for the infrastructure of t
 ## Connecting to AWS
 
 ---
-#### *WARNING*: Logging into the production environment either via the AWS start page or via the AWS CLI will trigger a critical alarm. You should inform the team via the releavnt Teams channel before triggering this alarm.
+#### *WARNING*: Logging into the production environment either via the AWS start page or via the AWS CLI will trigger a critical alarm, which pages the on-call developer. Post in the Production Alarms chat before logging in.
 
 ---
 
@@ -142,9 +142,9 @@ instructions; do not remove Terraform state locks as part of this procedure.
 
 Terraform configures production and NFT RDS with 100 GiB gp3 and a 500 GiB
 autoscaling ceiling.
-Storage cannot be reduced in place. The free-space alarm uses 10% of the initial
-allocation, not the current autoscaled size; an RDS event warns when the ceiling
-is approached.
+Storage cannot be reduced in place. The free-space alarm fires when less than
+5 GiB has been free for 5 minutes, which means storage autoscaling isn't keeping
+up; an RDS event warns when the ceiling is approached.
 
 ## Accessing deployed infrastructure
 
@@ -408,11 +408,11 @@ The backup vaults' access policies stop anyone deleting recovery points or short
 Changing `backup_retention_days` stops the current continuous backup and starts a new full one, which also triggers the `<environment>-backup-failure` alarm once.
 
 Continuous backups need the bucket's Amazon EventBridge notifications to stay on; if they are turned off, backups stop without any job failing.
-Two non-critical alarms watch the backups:
-- `<environment>-backup-failure`: a backup job failed or completed with issues, a copy to `eu-west-1` failed, or a continuous backup stopped
-- `s3-backup-at-risk-<environment>`: a backup vault, plan, selection or recovery point was deleted, a backup vault's access policy was changed or deleted, a backup vault KMS key was disabled or scheduled for deletion (except in NFT, where CloudTrail does not log KMS events), or the safe bucket's notification settings changed
+Two alarms watch the backups:
+- `<environment>-backup-failure` (non-critical): a backup job failed or completed with issues, a copy to `eu-west-1` failed, or a continuous backup stopped
+- `s3-backup-at-risk-<environment>` (critical, pages the on-call developer in production): a backup vault, plan, selection or recovery point was deleted, a backup vault's access policy was changed or deleted, a backup vault KMS key was disabled or scheduled for deletion (except in NFT, where CloudTrail does not log KMS events), or the safe bucket's notification settings changed
 
-Terraform changes that delete a backup plan or selection, or change a backup vault's access policy or the bucket's notifications, also trigger these alarms once.
+Terraform changes that delete a backup plan or selection, or change a backup vault's access policy or the bucket's notifications, also trigger these alarms once. Post in the Production Alarms chat before deploying such a change to production.
 
 ### Restoring the safe bucket
 

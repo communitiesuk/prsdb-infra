@@ -164,7 +164,7 @@ resource "aws_cloudwatch_metric_alarm" "rds_backup_replication_at_risk" {
   statistic           = "Sum"
 
   alarm_actions = [
-    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+    aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
 }
 
@@ -181,6 +181,6 @@ resource "aws_cloudwatch_metric_alarm" "s3_backup_at_risk" {
   statistic           = "Sum"
 
   alarm_actions = [
-    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+    aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
 }

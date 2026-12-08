@@ -37,7 +37,7 @@ resource "aws_cloudwatch_metric_alarm" "webapp_running_below_minimum" {
     ServiceName = var.ecs_service_name
   }
 
-  alarm_actions = [aws_sns_topic.critical_alarm_sns_topic.arn]
+  alarm_actions = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
 }
 
 resource "aws_cloudwatch_metric_alarm" "ecs_cpu_usage" {
@@ -101,11 +101,12 @@ resource "aws_cloudwatch_metric_alarm" "ecs_task_start_failure" {
 
 resource "aws_cloudwatch_metric_alarm" "rds_cpu_usage" {
   alarm_name          = "${var.database_identifier}-cpu-usage"
-  alarm_description   = "RDS Database CPU utilization has been >90% for over a minute"
+  alarm_description   = "RDS Database CPU utilization has been >90% for 15 minutes"
   comparison_operator = "GreaterThanThreshold"
   metric_name         = "CPUUtilization"
   namespace           = "AWS/RDS"
-  evaluation_periods  = 1
+  evaluation_periods  = 15
+  datapoints_to_alarm = 15
   period              = 60
   threshold           = 90
   statistic           = "Average"
@@ -115,19 +116,19 @@ resource "aws_cloudwatch_metric_alarm" "rds_cpu_usage" {
   }
 
   alarm_actions = [
-    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+    aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "rds_storage" {
   alarm_name          = "${var.database_identifier}-storage"
-  alarm_description   = "RDS Database free storage has been below 10% of the initial allocation for over a minute"
+  alarm_description   = "RDS Database free storage has been below 5 GiB for 5 minutes, so storage autoscaling is not keeping up"
   comparison_operator = "LessThanThreshold"
   metric_name         = "FreeStorageSpace"
   namespace           = "AWS/RDS"
-  evaluation_periods  = 1
+  evaluation_periods  = 5
   period              = 60
-  threshold           = var.database_allocated_storage * 0.1 * 1024 * 1024 * 1024
+  threshold           = 5 * 1024 * 1024 * 1024
   statistic           = "Minimum"
 
   dimensions = {
@@ -135,7 +136,7 @@ resource "aws_cloudwatch_metric_alarm" "rds_storage" {
   }
 
   alarm_actions = [
-    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+    aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
 }
 
@@ -379,6 +380,6 @@ resource "aws_cloudwatch_metric_alarm" "ecs_task_failed_elb_health_checks" {
   treat_missing_data  = "notBreaching"
 
   alarm_actions = [
-    aws_sns_topic.critical_alarm_sns_topic.arn,
+    aws_sns_topic.non_critical_alarm_sns_topic.arn,
   ]
 }
