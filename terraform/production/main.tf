@@ -119,6 +119,7 @@ module "frontdoor" {
   cloudwatch_log_expiration_days = local.cloudwatch_log_expiration_days
   use_aws_shield_advanced        = true
   maintenance_mode_on            = var.maintenance_mode_on
+  external_health_check_host     = local.app_host
 }
 
 module "certificates" {
@@ -311,6 +312,8 @@ module "monitoring" {
   backup_vault_kms_key_arns               = var.task_definition_created ? module.backup[0].backup_vault_kms_key_arns : []
   backup_role_arn                         = var.task_definition_created ? module.backup[0].backup_role_arn : ""
   backed_up_s3_bucket_names               = var.task_definition_created ? [module.file_upload[0].safe_bucket_name] : []
+  create_us_east_1_critical_alarm_topic   = true
+  external_health_check                   = module.frontdoor.external_health_check
 }
 
 module "email_queue" {
