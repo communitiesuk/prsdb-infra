@@ -138,3 +138,25 @@ run "database_thresholds" {
     error_message = "Database storage must alarm after 5 minutes under 5 GiB free."
   }
 }
+
+run "database_storage_description_with_autoscaling" {
+  command = plan
+
+  variables {
+    database_max_allocated_storage = 500
+  }
+
+  assert {
+    condition     = strcontains(aws_cloudwatch_metric_alarm.rds_storage.alarm_description, "autoscaling")
+    error_message = "With storage autoscaling, the description must say autoscaling isn't keeping up."
+  }
+}
+
+run "database_storage_description_without_autoscaling" {
+  command = plan
+
+  assert {
+    condition     = !strcontains(aws_cloudwatch_metric_alarm.rds_storage.alarm_description, "autoscaling")
+    error_message = "Without storage autoscaling, the description must not mention it."
+  }
+}

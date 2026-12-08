@@ -26,7 +26,7 @@ resource "aws_cloudwatch_log_metric_filter" "unauthorized_api_calls" {
   pattern        = <<EOT
     {(($.errorCode = UnauthorizedOperation) ||
       ($.errorCode = AccessDenied)) &&
-     ($.userAgent != "[Amazon CloudFront]") &&
+     (($.userAgent NOT EXISTS) || ($.userAgent != "[Amazon CloudFront]")) &&
      ((${local.session_issuer_arn} NOT EXISTS) ||
       ((${local.session_issuer_arn} != "${local.account_role_arn_prefix}/WizAccess-Role") &&
        (${local.session_issuer_arn} != "${local.account_role_arn_prefix}/github-actions-terraform-admin") &&
@@ -326,7 +326,7 @@ resource "aws_cloudwatch_log_metric_filter" "s3_backup_bucket_notifications_chan
     {(($.eventName = PutBucketNotification) ||
       ($.eventName = PutBucketNotificationConfiguration)) &&
      (${join(" || ", [for name in var.backed_up_s3_bucket_names : "($.requestParameters.bucketName = \"${name}\")"])}) &&
-     ($.userIdentity.sessionContext.sessionIssuer.arn != "${var.backup_role_arn}")}
+     ((${local.session_issuer_arn} NOT EXISTS) || (${local.session_issuer_arn} != "${var.backup_role_arn}"))}
   EOT
 
   metric_transformation {

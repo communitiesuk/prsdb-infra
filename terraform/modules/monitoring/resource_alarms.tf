@@ -122,7 +122,7 @@ resource "aws_cloudwatch_metric_alarm" "rds_cpu_usage" {
 
 resource "aws_cloudwatch_metric_alarm" "rds_storage" {
   alarm_name          = "${var.database_identifier}-storage"
-  alarm_description   = "RDS Database free storage has been below 5 GiB for 5 minutes, so storage autoscaling is not keeping up"
+  alarm_description   = "RDS Database free storage has been below 5 GiB for 5 minutes${local.database_storage_autoscaling_enabled ? ", so storage autoscaling is not keeping up" : ""}"
   comparison_operator = "LessThanThreshold"
   metric_name         = "FreeStorageSpace"
   namespace           = "AWS/RDS"
