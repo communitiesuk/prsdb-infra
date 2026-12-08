@@ -27,6 +27,7 @@ variables {
   elasticache_cluster_ids            = ["legacy-001"]
   elasticache_serverless_cache_names = ["integration-prsdb-cache"]
   alb_name                           = "integration"
+  cloudfront_distribution_id         = "test-distribution-id"
   alb_arn_suffix                     = "app/integration/1234567890123456"
   alb_target_group_arn_suffix        = "targetgroup/integration/1234567890123456"
   webapp_ecs_task_role_name          = "integration-webapp"

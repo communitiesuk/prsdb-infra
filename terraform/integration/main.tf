@@ -283,6 +283,7 @@ module "monitoring" {
   critical_alarm_email_address            = var.critical_alarm_email_address
   non_critical_alarm_email_address        = var.non_critical_alarm_email_address
   alb_name                                = module.frontdoor.load_balancer.name
+  cloudfront_distribution_id              = module.frontdoor.cloudfront_distribution_id
   alb_arn_suffix                          = module.frontdoor.load_balancer.arn_suffix
   alb_target_group_arn_suffix             = module.frontdoor.load_balancer.target_group_arn_suffix
   ecs_cluster_name                        = var.task_definition_created ? module.ecs_service[0].ecs_cluster_name : ""
