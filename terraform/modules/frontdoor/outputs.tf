@@ -58,3 +58,8 @@ output "waf_acl_name" {
   description = "The name of the WAF Web ACL"
   value       = aws_wafv2_web_acl.main.name
 }
+
+output "external_health_check" {
+  description = "Route 53 health check on the public URL, or null when no external health check host is configured"
+  value       = var.external_health_check_host == null ? null : { id = aws_route53_health_check.external[0].id }
+}
