@@ -80,7 +80,7 @@ run "us_east_1_critical_alarm_topic_without_health_check" {
   }
 
   assert {
-    condition = (aws_sns_topic.us_east_1_critical_alarm_sns_topic[0].name == "production-us-east-1-critical-alarm-sns-topic" &&
+    condition = (aws_sns_topic.us_east_1_critical_alarm_sns_topic[0].name == "production-critical-alarm-sns-topic-us-east-1" &&
       aws_sns_topic_subscription.us_east_1_critical_alarm_email_subscription[0].endpoint == "critical@example.com" &&
       aws_sns_topic_subscription.us_east_1_critical_alarm_email_subscription[0].protocol == "email" &&
       length(aws_sns_topic_policy.cloudwatch_to_us_east_1_critical_alarm_sns) == 1

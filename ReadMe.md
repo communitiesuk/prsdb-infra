@@ -240,7 +240,7 @@ Journey arrival rates are not HTTP request, concurrent-session or ECPU rates, an
 
 ### External health check
 
-All other alarms run in eu-west-2, so a regional outage would silence them, and none of them would notice CloudFront or the WAF failing. To cover this, Production has a Route 53 HTTPS health check on `https://<app host>/healthcheck`. Requests go through CloudFront, the URL rewriter and the WAF. If the check is unhealthy for 3 minutes in a row, the `production-external-health-check` alarm in us-east-1 notifies the `production-us-east-1-critical-alarm-sns-topic` topic. Route 53 only publishes health check metrics in us-east-1, and an alarm can only notify a topic in its own region. The health check is also associated with the Shield Advanced protections for CloudFront and the load balancer, which Shield proactive engagement requires.
+All other alarms run in eu-west-2, so a regional outage would silence them, and none of them would notice CloudFront or the WAF failing. To cover this, Production has a Route 53 HTTPS health check on `https://<app host>/healthcheck`. Requests go through CloudFront, the URL rewriter and the WAF. If the check is unhealthy for 3 minutes in a row, the `production-external-health-check` alarm in us-east-1 notifies the `production-critical-alarm-sns-topic-us-east-1` topic. Route 53 only publishes health check metrics in us-east-1, and an alarm can only notify a topic in its own region. The health check is also associated with the Shield Advanced protections for CloudFront and the load balancer, which Shield proactive engagement requires.
 
 The check only looks at the status code, and Route 53 does not follow redirects. So maintenance mode and the IP-restriction redirect both count as healthy.
 

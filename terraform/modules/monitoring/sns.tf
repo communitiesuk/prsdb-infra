@@ -32,7 +32,7 @@ resource "aws_sns_topic" "us_east_1_critical_alarm_sns_topic" {
   count    = var.create_us_east_1_critical_alarm_topic ? 1 : 0
   provider = aws.us-east-1
 
-  name         = "${var.environment_name}-us-east-1-critical-alarm-sns-topic"
+  name         = "${var.environment_name}-critical-alarm-sns-topic-us-east-1"
   display_name = "Notifications for critical us-east-1 cloudwatch alarms in ${var.environment_name} environment"
 }
 
