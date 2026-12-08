@@ -43,10 +43,14 @@ resource "aws_iam_group_policy_attachment" "developer" {
   policy_arn = aws_iam_policy.developer.arn
 }
 
-resource "aws_iam_group_policy" "credentials" {
+resource "aws_iam_policy" "credentials" {
   name   = "${local.break_glass_name}-credentials"
-  group  = aws_iam_group.break_glass.name
   policy = data.aws_iam_policy_document.credentials.json
+}
+
+resource "aws_iam_group_policy_attachment" "credentials" {
+  group      = aws_iam_group.break_glass.name
+  policy_arn = aws_iam_policy.credentials.arn
 }
 
 # tfsec:ignore:aws-iam-no-policy-wildcards
