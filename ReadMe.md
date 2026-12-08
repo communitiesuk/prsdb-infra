@@ -238,6 +238,14 @@ During the first weeks after switching Production traffic to Valkey, review obse
 
 Journey arrival rates are not HTTP request, concurrent-session or ECPU rates, and a short ramp alone does not establish retained-session storage over the full session lifetime. These alarms warn about usage; they do not impose capacity or spending caps.
 
+### External health check
+
+All other alarms run in eu-west-2, so a regional outage would silence them, and none of them would notice CloudFront or the WAF failing. To cover this, Production has a Route 53 HTTPS health check on `https://<app host>/healthcheck`. Requests go through CloudFront, the URL rewriter and the WAF. If the check is unhealthy for 3 minutes in a row, the `production-external-health-check` alarm in us-east-1 notifies the `production-us-east-1-critical-alarm-sns-topic` topic. Route 53 only publishes health check metrics in us-east-1, and an alarm can only notify a topic in its own region. The health check is also associated with the Shield Advanced protections for CloudFront and the load balancer, which Shield proactive engagement requires.
+
+The check only looks at the status code, and Route 53 does not follow redirects. So maintenance mode and the IP-restriction redirect both count as healthy.
+
+An environment opts in by passing `external_health_check_host` to the `frontdoor` module, and `create_us_east_1_critical_alarm_topic = true` and `module.frontdoor.external_health_check` to the `monitoring` module. The us-east-1 critical alarm topic is separate from the health check, so other alarms on us-east-1-only metrics (such as CloudFront) can reuse it. The host must be one of the CloudFront domain names. It must also be the local council IP restriction's `public_host`, because the WAF blocks Route 53's health checkers on any other host. Terraform preconditions enforce both rules, and the `monitoring` module rejects a health check without the us-east-1 topic. Production passes its app host.
+
 ### Redis to Valkey transition
 
 The Valkey Serverless cache was provisioned alongside the existing Redis replication group by [#425](https://github.com/communitiesuk/prsdb-infra/pull/425). This change updates ECS task definitions to connect to Valkey using its separately published endpoint, port and ACL username, while retaining the Redis endpoint parameters for rollback. It allows ECS connections on ports 6379 and 6380, preserves the existing password secret and TLS configuration, and points the dashboard at Serverless metrics. The webapp image must include [communitiesuk/prsdb-webapp#2446](https://github.com/communitiesuk/prsdb-webapp/pull/2446). The environment and `ecs_task_definition` directories use separate Terraform states and must be planned and applied separately. AWS service quotas and scaling behaviour still apply.

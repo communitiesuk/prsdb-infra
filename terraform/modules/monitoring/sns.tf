@@ -24,6 +24,27 @@ resource "aws_sns_topic_subscription" "non_critical_alarm_email_subscription" {
   endpoint  = var.non_critical_alarm_email_address
 }
 
+# CloudWatch alarms can only notify SNS topics in their own region, so alarms on metrics only published in us-east-1
+# (such as Route 53 health checks) need their own topic there.
+# non-sensitive
+# tfsec:ignore:aws-sns-enable-topic-encryption
+resource "aws_sns_topic" "us_east_1_critical_alarm_sns_topic" {
+  count    = var.create_us_east_1_critical_alarm_topic ? 1 : 0
+  provider = aws.us-east-1
+
+  name         = "${var.environment_name}-us-east-1-critical-alarm-sns-topic"
+  display_name = "Notifications for critical us-east-1 cloudwatch alarms in ${var.environment_name} environment"
+}
+
+resource "aws_sns_topic_subscription" "us_east_1_critical_alarm_email_subscription" {
+  count    = var.create_us_east_1_critical_alarm_topic ? 1 : 0
+  provider = aws.us-east-1
+
+  topic_arn = aws_sns_topic.us_east_1_critical_alarm_sns_topic[0].arn
+  protocol  = "email"
+  endpoint  = var.critical_alarm_email_address
+}
+
 moved {
   from = aws_sns_topic.alarm_sns_topic
   to   = aws_sns_topic.critical_alarm_sns_topic
