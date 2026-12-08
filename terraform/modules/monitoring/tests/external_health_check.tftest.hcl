@@ -32,6 +32,7 @@ variables {
   backup_vault_kms_key_arns          = []
   backup_role_arn                    = ""
   backed_up_s3_bucket_names          = []
+  cloudfront_distribution_id         = "test-distribution-id"
   elasticache_serverless_alarm_thresholds = {
     bytes       = 150000000
     ecpu_minute = 20000
