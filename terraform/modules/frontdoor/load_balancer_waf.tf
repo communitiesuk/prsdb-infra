@@ -385,15 +385,12 @@ resource "aws_wafv2_web_acl" "load_balancer" {
           }
         }
 
-        # Count query-argument matches here so the NFT-only rule below can narrowly allow its authorized simulator flow.
-        dynamic "rule_action_override" {
-          for_each = var.environment_name == "nft" && var.simulator_host != null ? [1] : []
-
-          content {
-            name = "SQLi_QUERYARGUMENTS"
-            action_to_use {
-              count {}
-            }
+        rule_action_override {
+          # Random OAuth callback code/state values can contain "--", which this rule treats as an SQL comment.
+          # The block-sqli-query-outside-oauth-callbacks rule blocks every other match.
+          name = "SQLi_QUERYARGUMENTS"
+          action_to_use {
+            count {}
           }
         }
       }
@@ -566,27 +563,98 @@ resource "aws_wafv2_web_acl" "load_balancer" {
     }
   }
 
-  dynamic "rule" {
-    for_each = var.environment_name == "nft" && var.simulator_host != null ? [1] : []
+  rule {
+    # Labels OAuth callback requests so the following rule can exempt them from SQLi query-argument blocking.
+    name     = "label-oauth-callbacks"
+    priority = 11
 
-    content {
-      name     = "block-sqli-query-outside-owned-nft-simulator-authorize"
-      priority = 11
+    action {
+      count {}
+    }
 
-      action {
-        block {}
-      }
+    rule_label {
+      name = local.oauth_callback_label
+    }
 
-      statement {
-        and_statement {
-          statement {
-            label_match_statement {
-              scope = "LABEL"
-              key   = "awswaf:managed:aws:sql-database:SQLi_QueryArguments"
+    statement {
+      and_statement {
+        statement {
+          byte_match_statement {
+            field_to_match {
+              method {}
+            }
+            positional_constraint = "EXACTLY"
+            search_string         = "GET"
+            text_transformation {
+              priority = 0
+              type     = "NONE"
             }
           }
+        }
 
-          statement {
+        statement {
+          or_statement {
+            dynamic "statement" {
+              for_each = local.oauth_callback_paths
+              content {
+                byte_match_statement {
+                  field_to_match {
+                    uri_path {}
+                  }
+                  positional_constraint = "EXACTLY"
+                  search_string         = statement.value
+                  text_transformation {
+                    priority = 0
+                    type     = "NONE"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "label-oauth-callbacks"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  rule {
+    # Must be applied after the SQLi managed rule group, whose SQLi_QUERYARGUMENTS rule is overridden to count.
+    name     = "block-sqli-query-outside-oauth-callbacks"
+    priority = 12
+
+    action {
+      block {}
+    }
+
+    statement {
+      and_statement {
+        statement {
+          label_match_statement {
+            scope = "LABEL"
+            key   = "awswaf:managed:aws:sql-database:SQLi_QueryArguments"
+          }
+        }
+
+        statement {
+          not_statement {
+            statement {
+              label_match_statement {
+                scope = "LABEL"
+                key   = local.oauth_callback_label
+              }
+            }
+          }
+        }
+
+        # The NFT One Login simulator's authorize endpoint, only for the performance runner.
+        dynamic "statement" {
+          for_each = var.environment_name == "nft" && var.simulator_host != null ? [1] : []
+          content {
             not_statement {
               statement {
                 and_statement {
@@ -645,12 +713,12 @@ resource "aws_wafv2_web_acl" "load_balancer" {
           }
         }
       }
+    }
 
-      visibility_config {
-        cloudwatch_metrics_enabled = true
-        metric_name                = "block-sqli-query-outside-owned-nft-simulator-authorize"
-        sampled_requests_enabled   = true
-      }
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "block-sqli-query-outside-oauth-callbacks"
+      sampled_requests_enabled   = true
     }
   }
 }
