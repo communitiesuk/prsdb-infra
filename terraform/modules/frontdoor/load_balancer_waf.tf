@@ -610,7 +610,7 @@ resource "aws_wafv2_web_acl" "load_balancer" {
                         uri_path {}
                       }
                       positional_constraint = "EXACTLY"
-                      search_string         = "/local/internal-access/authorize"
+                      search_string         = "/authorize"
                       text_transformation {
                         priority = 0
                         type     = "NONE"
