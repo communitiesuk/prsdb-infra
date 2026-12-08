@@ -114,7 +114,7 @@ data "aws_iam_policy_document" "cloudwatch_to_critical_sns_policy_document" {
 
   statement {
     effect  = "Deny"
-    actions = ["sns:*"]
+    actions = ["sns:Publish"]
     resources = [
       aws_sns_topic.critical_alarm_sns_topic.arn
     ]
@@ -154,7 +154,7 @@ data "aws_iam_policy_document" "cloudwatch_to_non_critical_sns_policy_document" 
 
   statement {
     effect  = "Deny"
-    actions = ["sns:*"]
+    actions = ["sns:Publish"]
     resources = [
       aws_sns_topic.non_critical_alarm_sns_topic.arn
     ]
@@ -196,7 +196,7 @@ data "aws_iam_policy_document" "cloudwatch_to_us_east_1_critical_sns_policy_docu
 
   statement {
     effect  = "Deny"
-    actions = ["sns:*"]
+    actions = ["sns:Publish"]
     resources = [
       aws_sns_topic.us_east_1_critical_alarm_sns_topic[0].arn
     ]
