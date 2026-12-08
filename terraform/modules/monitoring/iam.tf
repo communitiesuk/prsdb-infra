@@ -159,4 +159,21 @@ data "aws_iam_policy_document" "cloudwatch_to_us_east_1_critical_sns_policy_docu
       values   = [data.aws_caller_identity.current.account_id]
     }
   }
+
+  statement {
+    effect  = "Deny"
+    actions = ["sns:*"]
+    resources = [
+      aws_sns_topic.us_east_1_critical_alarm_sns_topic[0].arn
+    ]
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
 }
