@@ -27,7 +27,6 @@ resource "aws_cloudwatch_log_metric_filter" "unauthorized_api_calls" {
     {(($.errorCode = UnauthorizedOperation) ||
       ($.errorCode = AccessDenied)) &&
      ($.userAgent != "[Amazon CloudFront]") &&
-     (($.userIdentity.userName NOT EXISTS) || ($.userIdentity.userName != "repo:uk-gov-mirror/*")) &&
      ((${local.session_issuer_arn} NOT EXISTS) ||
       ((${local.session_issuer_arn} != "${local.account_role_arn_prefix}/WizAccess-Role") &&
        (${local.session_issuer_arn} != "${local.account_role_arn_prefix}/github-actions-terraform-admin") &&
