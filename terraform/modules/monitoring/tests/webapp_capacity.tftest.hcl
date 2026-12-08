@@ -26,6 +26,7 @@ variables {
   backup_replication_kms_key_arn   = "arn:aws:kms:eu-west-1:123456789012:key/12345678-1234-1234-1234-123456789012"
   elasticache_cluster_ids          = []
   alb_name                         = "nft"
+  cloudfront_distribution_id       = "test-distribution-id"
   alb_arn_suffix                   = "app/nft/1234567890123456"
   alb_target_group_arn_suffix      = "targetgroup/nft/1234567890123456"
   webapp_ecs_task_role_name        = "nft-webapp"
