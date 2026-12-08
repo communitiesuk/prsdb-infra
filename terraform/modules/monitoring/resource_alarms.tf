@@ -139,6 +139,29 @@ resource "aws_cloudwatch_metric_alarm" "rds_storage" {
   ]
 }
 
+resource "aws_cloudwatch_metric_alarm" "rds_connections" {
+  alarm_name          = "${var.database_identifier}-connections"
+  alarm_description   = "RDS Database connections have been >80% of max_connections (${var.database_estimated_max_connections}) for 5 minutes"
+  comparison_operator = "GreaterThanThreshold"
+  metric_name         = "DatabaseConnections"
+  namespace           = "AWS/RDS"
+  evaluation_periods  = 5
+  period              = 60
+  threshold           = floor(var.database_estimated_max_connections * 0.8)
+  statistic           = "Average"
+
+  dimensions = {
+    DBInstanceIdentifier = var.database_identifier
+  }
+
+  alarm_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
+  ok_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
+}
+
 resource "aws_cloudwatch_metric_alarm" "elasticache_cpu_usage" {
   for_each = var.elasticache_cluster_ids
 

@@ -47,6 +47,11 @@ locals {
   database_allocated_storage     = 100
   database_max_allocated_storage = 500
 
+  # Default max_connections for the instance class, found by running SHOW max_connections on the database
+  # (see "Connecting to the database" in the ReadMe). Only used for alarm thresholds; this doesn't set max_connections
+  # on the database. If the max connections alarm triggers, worth double checking that this value is still close to reality.
+  database_estimated_max_connections = 190
+
   scheduled_tasks = jsondecode(file("${path.module}/scheduled_tasks.json"))
 
   ip_allowlist = [
@@ -228,7 +233,7 @@ module "database" {
   max_allocated_storage                   = local.database_max_allocated_storage
   backup_retention_period                 = 7
   db_subnet_group_name                    = module.networking.db_subnet_group_name
-  instance_class                          = "db.t4g.small"
+  instance_class                          = "db.t4g.small" # If you change this, update local.database_estimated_max_connections
   multi_az                                = local.multi_az
   vpc_id                                  = module.networking.vpc.id
   webapp_task_execution_role_name         = module.ecr.webapp_ecs_task_role_name
@@ -337,6 +342,7 @@ module "monitoring" {
   database_allocated_storage              = local.database_allocated_storage
   database_max_allocated_storage          = local.database_max_allocated_storage
   database_identifier                     = module.database.database_identifier
+  database_estimated_max_connections      = local.database_estimated_max_connections
   backup_replication_kms_key_arn          = module.database.backup_replication_kms_key_arn
   webapp_ecs_task_role_name               = module.ecr.webapp_ecs_task_role_name
   enable_kms_cloudtrail_events            = var.enable_kms_cloudtrail_events
