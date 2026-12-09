@@ -5,11 +5,7 @@ resource "aws_cloudwatch_metric_alarm" "external_health_check" {
   provider = aws.us-east-1
 
   alarm_name          = "${var.environment_name}-external-health-check"
-  alarm_description   = <<-EOT
-    The public URL has failed the Route 53 health check, which goes through CloudFront, the URL rewriter and the WAF,
-    for 3 consecutive minutes.
-    Runbook: ${local.ooh_runbooks.r1_external_health_check}
-  EOT
+  alarm_description   = "The public URL has failed the Route 53 health check, which goes through CloudFront, the URL rewriter and the WAF, for 3 consecutive minutes"
   namespace           = "AWS/Route53"
   metric_name         = "HealthCheckStatus"
   dimensions          = { HealthCheckId = var.external_health_check.id }

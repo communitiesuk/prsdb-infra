@@ -232,8 +232,6 @@ The following are set up by hand in Rootly, by an On-Call Admin:
 - The alert source's description template is `{{ alert.data.Message.AlarmDescription }}`.
 - Alert grouping puts the external health check, no healthy hosts and 5xx alerts into one incident, as they usually have the same cause.
 
-Each alarm that pages links its runbook in the out-of-hours playbook at the end of its description, so the Rootly alert links straight to it. Add a runbook link to `terraform/modules/monitoring/runbooks.tf` when adding an alarm to the critical topic.
-
 ### Webapp service scaling
 
 Production and NFT webapp services use CPU target tracking. NFT's minimum, maximum and CPU target are configurable with `webapp_scaling_min_capacity`, `webapp_scaling_max_capacity` and `webapp_scaling_cpu_target`. Production's maximum of 15 is provisional: rerun the performance load test and review the result before applying to Production.

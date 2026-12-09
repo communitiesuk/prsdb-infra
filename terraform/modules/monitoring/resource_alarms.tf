@@ -112,7 +112,7 @@ resource "aws_cloudwatch_metric_alarm" "ecs_task_start_failure" {
 
 resource "aws_cloudwatch_metric_alarm" "rds_cpu_usage" {
   alarm_name          = "${var.database_identifier}-cpu-usage"
-  alarm_description   = "RDS Database CPU utilization has been >90% for 15 minutes. Runbook: ${local.ooh_runbooks.r5_rds_cpu}"
+  alarm_description   = "RDS Database CPU utilization has been >90% for 15 minutes"
   comparison_operator = "GreaterThanThreshold"
   metric_name         = "CPUUtilization"
   namespace           = "AWS/RDS"
@@ -136,10 +136,7 @@ resource "aws_cloudwatch_metric_alarm" "rds_cpu_usage" {
 
 resource "aws_cloudwatch_metric_alarm" "rds_storage" {
   alarm_name          = "${var.database_identifier}-storage"
-  alarm_description   = <<-EOT
-    RDS Database free storage has been below 5 GiB for 5 minutes${local.database_storage_autoscaling_enabled ? ", so storage autoscaling is not keeping up" : ""}.
-    Runbook: ${local.ooh_runbooks.r6_rds_storage}
-  EOT
+  alarm_description   = "RDS Database free storage has been below 5 GiB for 5 minutes${local.database_storage_autoscaling_enabled ? ", so storage autoscaling is not keeping up" : ""}"
   comparison_operator = "LessThanThreshold"
   metric_name         = "FreeStorageSpace"
   namespace           = "AWS/RDS"
@@ -289,13 +286,11 @@ locals {
       min_errors_per_minute = 10
       threshold             = 0.1
       sns_topic_arn         = aws_sns_topic.critical_alarm_sns_topic.arn
-      runbook               = local.ooh_runbooks.r3_5xx_errors
     }
     "4xx" = {
       min_errors_per_minute = 25
       threshold             = 0.2
       sns_topic_arn         = aws_sns_topic.non_critical_alarm_sns_topic.arn
-      runbook               = null
     }
   }
 
@@ -313,12 +308,7 @@ resource "aws_cloudwatch_metric_alarm" "alb_error_rate" {
   for_each = local.alb_error_rate_alarms
 
   alarm_name          = "${var.alb_name}-${each.value.type}-error-rate-${each.value.source}"
-  alarm_description   = <<-EOT
-    At least ${each.value.min_errors_per_minute} ${each.value.type} responses ${each.value.description},
-    making up at least ${format("%.0f%%", each.value.threshold * 100)} of ALB requests,
-    in each of the last ${local.alb_error_rate_alarm_minutes} minutes.%{if each.value.runbook != null}
-    Runbook: ${each.value.runbook}%{endif}
-  EOT
+  alarm_description   = "At least ${each.value.min_errors_per_minute} ${each.value.type} responses ${each.value.description}, making up at least ${format("%.0f%%", each.value.threshold * 100)} of ALB requests, in each of the last ${local.alb_error_rate_alarm_minutes} minutes"
   comparison_operator = "GreaterThanOrEqualToThreshold"
   evaluation_periods  = local.alb_error_rate_alarm_minutes
   datapoints_to_alarm = local.alb_error_rate_alarm_minutes
@@ -388,7 +378,7 @@ moved {
 
 resource "aws_cloudwatch_metric_alarm" "alb_no_healthy_hosts" {
   alarm_name          = "${var.alb_name}-no-healthy-hosts"
-  alarm_description   = "There have been no healthy ALB hosts for over a minute. Runbook: ${local.ooh_runbooks.r2_no_healthy_hosts}"
+  alarm_description   = "There have been no healthy ALB hosts for over a minute"
   comparison_operator = "LessThanThreshold"
   metric_name         = "HealthyHostCount"
   namespace           = "AWS/ApplicationELB"

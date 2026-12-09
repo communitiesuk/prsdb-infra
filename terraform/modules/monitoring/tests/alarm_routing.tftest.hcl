@@ -235,39 +235,3 @@ run "rootly_subscribed_to_both_alarm_topics" {
     error_message = "Both alarm topics must send to Rootly over HTTPS."
   }
 }
-run "paging_alarms_link_their_ooh_runbook" {
-  command = plan
-
-  assert {
-    condition = alltrue([
-      for alarm in [
-        { description = aws_cloudwatch_metric_alarm.assume_role_with_saml.alarm_description, page = "1152417824" },
-        { description = aws_cloudwatch_metric_alarm.unauthorized_api_calls.alarm_description, page = "1152188664" },
-        { description = aws_cloudwatch_metric_alarm.iam_policy_changes.alarm_description, page = "1152188664" },
-        { description = aws_cloudwatch_metric_alarm.cloudtrail_config_changes.alarm_description, page = "1152516123" },
-        { description = aws_cloudwatch_metric_alarm.s3_bucket_policy_changes.alarm_description, page = "1152188664" },
-        { description = aws_cloudwatch_metric_alarm.network_gateway_changes.alarm_description, page = "1152188664" },
-        { description = aws_cloudwatch_metric_alarm.route_tables_changes.alarm_description, page = "1152188664" },
-        { description = aws_cloudwatch_metric_alarm.vpc_changes.alarm_description, page = "1152188664" },
-        { description = aws_cloudwatch_metric_alarm.organization_changes.alarm_description, page = "1152122999" },
-        { description = aws_cloudwatch_metric_alarm.rds_backup_replication_at_risk.alarm_description, page = "1152385039" },
-        { description = aws_cloudwatch_metric_alarm.s3_backup_at_risk.alarm_description, page = "1152385039" },
-        { description = aws_cloudwatch_metric_alarm.rds_cpu_usage.alarm_description, page = "1152057465" },
-        { description = aws_cloudwatch_metric_alarm.rds_storage.alarm_description, page = "1152417806" },
-        { description = aws_cloudwatch_metric_alarm.alb_no_healthy_hosts.alarm_description, page = "1151959147" },
-        { description = aws_cloudwatch_metric_alarm.alb_error_rate["5xx-target"].alarm_description, page = "1152450600" },
-        { description = aws_cloudwatch_metric_alarm.alb_error_rate["5xx-elb"].alarm_description, page = "1152450600" },
-      ] : endswith(trimspace(alarm.description), "Runbook: https://mhclgdigital.atlassian.net/wiki/spaces/PDDH/pages/${alarm.page}")
-      && length(alarm.description) <= 1024
-    ])
-    error_message = "Each paging alarm's description must end with a link to its runbook in the OOH playbook."
-  }
-
-  assert {
-    condition = alltrue([
-      for alarm in [aws_cloudwatch_metric_alarm.alb_error_rate["4xx-target"], aws_cloudwatch_metric_alarm.alb_error_rate["4xx-elb"]] :
-      !strcontains(alarm.alarm_description, "Runbook")
-    ])
-    error_message = "4xx alarms don't page, so have no OOH runbook."
-  }
-}

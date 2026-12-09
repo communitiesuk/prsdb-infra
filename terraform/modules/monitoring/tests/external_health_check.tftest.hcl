@@ -73,11 +73,6 @@ run "external_health_check_configured" {
     )
     error_message = "The alarm must notify the us-east-1 critical topic on alarm and recovery."
   }
-
-  assert {
-    condition     = endswith(trimspace(aws_cloudwatch_metric_alarm.external_health_check[0].alarm_description), "Runbook: https://mhclgdigital.atlassian.net/wiki/spaces/PDDH/pages/1152090210")
-    error_message = "The external health check alarm pages, so its description must end with a link to its runbook."
-  }
 }
 
 run "us_east_1_alarm_topics_without_health_check" {
