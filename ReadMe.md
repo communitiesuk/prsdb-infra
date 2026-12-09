@@ -447,6 +447,23 @@ They are daily snapshots, so they restore the bucket as it was when the snapshot
 4. For encryption, choose SSE-S3 or a KMS key in `eu-west-1`; the bucket's `eu-west-2` key cannot be used.
 5. Choose the `prsdb-AWSBackup-role-<environment>` IAM role and start the restore.
 
+## GuardDuty findings alarms
+
+GuardDuty is enabled and managed by the platform team, whose account is the GuardDuty administrator.
+Each environment sends GuardDuty findings in `eu-west-2` with a severity of 4 or more to the `<environment>-guardduty-findings` log group, which raises two alarms:
+- `<environment>-guardduty-high-severity` (critical): a finding with a severity of 7 or more (high and critical findings and attack sequences), other than an `Object:S3/MaliciousFile` finding
+- `<environment>-guardduty-medium-severity` (non-critical): a finding with a severity from 4 to 6.9, or an `Object:S3/MaliciousFile` finding
+
+GuardDuty reports findings about global IAM and STS activity in every region, so `eu-west-2` receives those, but findings about resources in other regions don't raise an alarm.
+
+GuardDuty raises an `Object:S3/MaliciousFile` finding when malware protection finds an infected file in the quarantine bucket.
+GuardDuty rates these as high, but the webapp already handles infected uploads, so they raise the non-critical alarm.
+Uploading a test file such as the EICAR test file in a non-production environment also raises the non-critical alarm.
+
+GuardDuty reports a recurring finding again every 6 hours by default, so its alarm fires again until the finding stops recurring or the platform team adds a suppression rule for it.
+Archiving a finding by hand doesn't stop these notifications.
+To investigate, find the event in the log group, then review the finding in the GuardDuty console in `eu-west-2`.
+
 ## Production backup account
 
 The production backup account is a separate AWS account for cross-account copies of NFT and production backups.

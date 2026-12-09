@@ -49,6 +49,15 @@ override_module {
   }
 }
 
+override_module {
+  target = module.guardduty_findings_log_group
+  outputs = {
+    log_group_arn = "arn:aws:logs:eu-west-2:123456789012:log-group:guardduty-findings"
+    name          = "guardduty-findings"
+    kms_key_arn   = "arn:aws:kms:eu-west-2:123456789012:key/12345678-1234-1234-1234-123456789012"
+  }
+}
+
 override_resource {
   target = aws_sns_topic.critical_alarm_sns_topic
   values = {
@@ -102,6 +111,7 @@ run "paging_alarms_use_the_critical_topic" {
         aws_cloudwatch_metric_alarm.s3_backup_at_risk,
         aws_cloudwatch_metric_alarm.rds_cpu_usage,
         aws_cloudwatch_metric_alarm.rds_storage,
+        aws_cloudwatch_metric_alarm.guardduty_high_severity,
         aws_cloudwatch_metric_alarm.rds_connections,
         aws_cloudwatch_metric_alarm.root_account_usage,
       ] : alarm.alarm_actions == toset(["arn:aws:sns:eu-west-2:123456789012:critical"])
@@ -118,6 +128,7 @@ run "non_actionable_alarms_use_the_non_critical_topic" {
       for alarm in [
         aws_cloudwatch_metric_alarm.webapp_running_below_minimum[0],
         aws_cloudwatch_metric_alarm.ecs_task_failed_elb_health_checks,
+        aws_cloudwatch_metric_alarm.guardduty_medium_severity,
       ] : alarm.alarm_actions == toset(["arn:aws:sns:eu-west-2:123456789012:non-critical"])
     ])
     error_message = "Alarms the on-call developer can't act on out of hours must not page."
