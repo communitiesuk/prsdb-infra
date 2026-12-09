@@ -146,6 +146,13 @@ Storage cannot be reduced in place. The free-space alarm fires when less than
 5 GiB has been free for 5 minutes, which means storage autoscaling isn't keeping
 up; an RDS event warns when the ceiling is approached.
 
+The critical database connections alarm fires when connections exceed 80% of
+`database_estimated_max_connections` for 5 minutes. This is set in each
+environment's `main.tf` to the database's measured default `max_connections`,
+and is only used for alarm thresholds; it doesn't change the database's
+`max_connections`. When changing the instance class, update it by running
+`SHOW max_connections` on the database (see [Connecting to the database](#connecting-to-the-database)).
+
 ## Accessing deployed infrastructure
 
 ### Connecting to the database

@@ -15,6 +15,16 @@ on:
         required: false
         type: boolean
         default: true
+      terraform-targets:
+        description: "Space-separated Terraform resource addresses to restrict the plan and apply to. Applies everything when empty."
+        required: false
+        type: string
+        default: ""
+      refresh-task-definitions:
+        description: "Whether to refresh the ECS task definitions after the apply"
+        required: false
+        type: boolean
+        default: true
 permissions:
   id-token: write
   contents: read
@@ -41,7 +51,7 @@ jobs:
     # The apply job is skipped when the main infra has no changes, so proceed as
     # long as nothing it depends on failed or was cancelled.
     needs: apply
-    if: ${{ !failure() && !cancelled() }}
+    if: ${{ !failure() && !cancelled() && inputs.refresh-task-definitions }}
     uses: ./.github/workflows/refresh-task-definitions.yml
     with:
       environment: ${{ inputs.environment }}
@@ -82,7 +92,14 @@ jobs:
         id: plan
         # Terraform's "detailed-exitcode" codes are: 0 for "no changes", 1 for errors, 2 for "valid changes"
         # We don't save the plan as an artefact as it's sensitive and this repo is public
-        run: terraform plan -input=false -detailed-exitcode
+        run: |
+          target_args=()
+          for target in $TERRAFORM_TARGETS; do
+            target_args+=("-target=$target")
+          done
+          terraform plan -input=false -detailed-exitcode "${target_args[@]}"
+        env:
+          TERRAFORM_TARGETS: ${{ inputs.terraform-targets }}
         continue-on-error: true
         working-directory: terraform/${{ inputs.environment }}
 
@@ -137,7 +154,14 @@ jobs:
         working-directory: terraform/${{ inputs.environment }}
 
       - name: Terraform apply
-        run: terraform apply -auto-approve -input=false
+        run: |
+          target_args=()
+          for target in $TERRAFORM_TARGETS; do
+            target_args+=("-target=$target")
+          done
+          terraform apply -auto-approve -input=false "${target_args[@]}"
+        env:
+          TERRAFORM_TARGETS: ${{ inputs.terraform-targets }}
         working-directory: terraform/${{ inputs.environment }}
 
       - name: Report pipeline status

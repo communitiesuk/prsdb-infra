@@ -37,6 +37,15 @@ variable "database_identifier" {
   type        = string
 }
 
+variable "database_estimated_max_connections" {
+  description = "Estimated max_connections of RDS instance, used only to set connection alarm thresholds"
+  type        = number
+  validation {
+    condition     = var.database_estimated_max_connections > 0
+    error_message = "Database max_connections must be positive."
+  }
+}
+
 variable "database_allocated_storage" {
   description = "Allocated storage of RDS instance to create alarms for"
   type        = number
