@@ -35,14 +35,6 @@ variable "non_critical_alarm_email_address" {
   sensitive   = true
 }
 
-# Temporary, to test Rootly in integration. Empty when the ROOTLY_WEBHOOK_URL integration secret isn't set.
-variable "rootly_webhook_url" {
-  description = "Webhook URL of a Rootly CloudWatch alert source to send critical alarms to"
-  type        = string
-  default     = null
-  sensitive   = true
-}
-
 variable "maintenance_mode_on" {
   type        = bool
   description = "Indicates whether maintenance mode is on"
