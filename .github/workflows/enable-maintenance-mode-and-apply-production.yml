@@ -17,8 +17,8 @@ permissions:
   id-token: write
 
 jobs:
-  check-branch:
-    name: Check workflow was run from the production branch with confirmation
+  validate-inputs:
+    name: Validate production branch and operator confirmation
     runs-on: ubuntu-latest
     steps:
       - name: Fail if not run from the production branch
@@ -35,14 +35,14 @@ jobs:
           echo "::error::Confirmation must be DANGER."
           exit 1
 
-  validate-inputs:
-    name: Validate operator confirmation
+  record-change-summary:
+    name: Record change summary
     needs:
-      - check-branch
+      - validate-inputs
     runs-on: ubuntu-latest
     environment: production
-    if: github.ref == 'refs/heads/production' && inputs.confirm == 'DANGER'
     outputs:
+      # expose the IP restrictions status on prod environment to subsequent jobs
       ip-restrictions-on: ${{ vars.IP_RESTRICTIONS_ON == 'true' }}
     steps:
       - name: Record change summary
@@ -69,14 +69,13 @@ jobs:
   apply:
     name: Apply production with maintenance mode on
     needs:
-      - validate-inputs
-    if: github.ref == 'refs/heads/production' && inputs.confirm == 'DANGER'
+      - record-change-summary
     uses: ./.github/workflows/apply.yml
     with:
       environment: production
       aws-account-id: "879161327637"
       maintenance-mode-on: true
-      ip-restrictions-on: ${{ needs.validate-inputs.outputs.ip-restrictions-on == 'true' }}
+      ip-restrictions-on: ${{ needs.record-change-summary.outputs.ip-restrictions-on == 'true' }}
       # maintenance_mode_on only affects the CloudFront distribution, so restrict the apply to it
       # this means any other hotfixes made on prod will not be applied by this workflow
       terraform-targets: module.frontdoor.aws_cloudfront_distribution.main
@@ -88,7 +87,6 @@ jobs:
     needs:
       - apply
     runs-on: ubuntu-latest
-    if: needs.apply.result == 'success' && github.ref == 'refs/heads/production' && inputs.confirm == 'DANGER'
     steps:
       - name: Send Slack warning
         uses: slackapi/slack-github-action@v1.26.0
