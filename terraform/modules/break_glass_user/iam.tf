@@ -14,6 +14,10 @@ data "awscc_iam_role_policy" "developer" {
   id = "AwsSSOInlinePolicy|${one(data.aws_iam_roles.developer.names)}"
 }
 
+data "aws_iam_role_policy_attachments" "developer" {
+  role_name = one(data.aws_iam_roles.developer.names)
+}
+
 resource "aws_iam_user" "break_glass" {
   name = local.break_glass_name
 
@@ -41,6 +45,13 @@ resource "aws_iam_policy" "developer" {
 resource "aws_iam_group_policy_attachment" "developer" {
   group      = aws_iam_group.break_glass.name
   policy_arn = aws_iam_policy.developer.arn
+}
+
+resource "aws_iam_group_policy_attachment" "developer_managed" {
+  for_each = toset([for policy in coalesce(data.aws_iam_role_policy_attachments.developer.attached_policies, []) : policy.policy_arn])
+
+  group      = aws_iam_group.break_glass.name
+  policy_arn = each.value
 }
 
 resource "aws_iam_policy" "credentials" {

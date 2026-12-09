@@ -465,7 +465,7 @@ Only use it in that situation, and tell the team when you do.
 Its password and MFA device are held outside the account by the few people with access.
 
 Terraform manages the user, its `production-backup-break-glass` group and their policies, but not the credentials, so no secrets are in the Terraform state.
-The group has the same permissions as `developer_role`: each apply copies the inline policy from the `developer_role` SSO permission set (read with the `awscc` provider), so the plan shows any change to it.
+The group has the same permissions as `developer_role`: each apply copies the inline policy from the `developer_role` SSO permission set (read with the `awscc` provider) and attaches any managed policies it has, so the plan shows any change to them.
 Without MFA, the user can only set up its MFA device and change its password.
 
 Sign in at `https://<prod backup account id>.signin.aws.amazon.com/console` with the user name, password and MFA code.
