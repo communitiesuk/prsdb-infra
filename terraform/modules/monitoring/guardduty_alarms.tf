@@ -1,4 +1,7 @@
 locals {
+  # GuardDuty raises this high severity finding when Malware Protection for S3 finds an infected upload in the quarantine bucket:
+  # https://docs.aws.amazon.com/guardduty/latest/ug/gdu-malware-protection-s3-finding-types.html
+  # The webapp already handles infected uploads, so these findings raise the non-critical alarm instead of the critical one.
   guardduty_uploaded_malware_finding_type = "Object:S3/MaliciousFile"
 }
 
@@ -108,7 +111,7 @@ resource "aws_cloudwatch_metric_alarm" "guardduty_high_severity" {
 resource "aws_cloudwatch_log_metric_filter" "guardduty_medium_severity" {
   log_group_name = module.guardduty_findings_log_group.name
   name           = "${var.environment_name}-guardduty-medium-severity"
-  pattern        = "{ ($.detail.severity >= 4 && $.detail.severity < 7) || $.detail.type = \"${local.guardduty_uploaded_malware_finding_type}\" }"
+  pattern        = "{ $.detail.severity >= 4 && ($.detail.severity < 7 || $.detail.type = \"${local.guardduty_uploaded_malware_finding_type}\") }"
 
   metric_transformation {
     name      = "${var.environment_name}-guardduty-medium-severity"
