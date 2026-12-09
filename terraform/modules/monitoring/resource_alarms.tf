@@ -17,6 +17,7 @@ resource "aws_cloudwatch_metric_alarm" "webapp_at_max_capacity" {
   }
 
   alarm_actions = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
+  ok_actions    = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
 }
 
 resource "aws_cloudwatch_metric_alarm" "webapp_running_below_minimum" {
@@ -38,6 +39,7 @@ resource "aws_cloudwatch_metric_alarm" "webapp_running_below_minimum" {
   }
 
   alarm_actions = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
+  ok_actions    = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
 }
 
 resource "aws_cloudwatch_metric_alarm" "ecs_cpu_usage" {
@@ -57,6 +59,9 @@ resource "aws_cloudwatch_metric_alarm" "ecs_cpu_usage" {
   }
 
   alarm_actions = [
+    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+  ]
+  ok_actions = [
     aws_sns_topic.non_critical_alarm_sns_topic.arn,
   ]
 }
@@ -80,6 +85,9 @@ resource "aws_cloudwatch_metric_alarm" "ecs_memory_usage" {
   alarm_actions = [
     aws_sns_topic.non_critical_alarm_sns_topic.arn,
   ]
+  ok_actions = [
+    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "ecs_task_start_failure" {
@@ -95,6 +103,9 @@ resource "aws_cloudwatch_metric_alarm" "ecs_task_start_failure" {
   treat_missing_data  = "notBreaching"
 
   alarm_actions = [
+    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+  ]
+  ok_actions = [
     aws_sns_topic.non_critical_alarm_sns_topic.arn,
   ]
 }
@@ -118,6 +129,9 @@ resource "aws_cloudwatch_metric_alarm" "rds_cpu_usage" {
   alarm_actions = [
     aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
+  ok_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "rds_storage" {
@@ -136,6 +150,9 @@ resource "aws_cloudwatch_metric_alarm" "rds_storage" {
   }
 
   alarm_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
+  ok_actions = [
     aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
 }
@@ -183,6 +200,9 @@ resource "aws_cloudwatch_metric_alarm" "elasticache_cpu_usage" {
   alarm_actions = [
     aws_sns_topic.non_critical_alarm_sns_topic.arn,
   ]
+  ok_actions = [
+    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "elasticache_memory_usage" {
@@ -203,6 +223,9 @@ resource "aws_cloudwatch_metric_alarm" "elasticache_memory_usage" {
   }
 
   alarm_actions = [
+    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+  ]
+  ok_actions = [
     aws_sns_topic.non_critical_alarm_sns_topic.arn,
   ]
 }
@@ -228,6 +251,9 @@ resource "aws_cloudwatch_metric_alarm" "elasticache_throttled_commands" {
   alarm_actions = [
     aws_sns_topic.non_critical_alarm_sns_topic.arn,
   ]
+  ok_actions = [
+    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "elasticache_cache_bytes" {
@@ -245,6 +271,7 @@ resource "aws_cloudwatch_metric_alarm" "elasticache_cache_bytes" {
   treat_missing_data  = "notBreaching"
   dimensions          = { clusterId = each.value }
   alarm_actions       = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
+  ok_actions          = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
 }
 
 resource "aws_cloudwatch_metric_alarm" "elasticache_ecpu" {
@@ -262,6 +289,7 @@ resource "aws_cloudwatch_metric_alarm" "elasticache_ecpu" {
   treat_missing_data  = "notBreaching"
   dimensions          = { clusterId = each.value }
   alarm_actions       = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
+  ok_actions          = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
 }
 
 locals {
@@ -356,6 +384,9 @@ resource "aws_cloudwatch_metric_alarm" "alb_error_rate" {
   alarm_actions = [
     each.value.sns_topic_arn,
   ]
+  ok_actions = [
+    each.value.sns_topic_arn,
+  ]
 }
 
 moved {
@@ -387,6 +418,9 @@ resource "aws_cloudwatch_metric_alarm" "alb_no_healthy_hosts" {
   alarm_actions = [
     aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
+  ok_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "ecs_task_failed_elb_health_checks" {
@@ -403,6 +437,9 @@ resource "aws_cloudwatch_metric_alarm" "ecs_task_failed_elb_health_checks" {
   treat_missing_data  = "notBreaching"
 
   alarm_actions = [
+    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+  ]
+  ok_actions = [
     aws_sns_topic.non_critical_alarm_sns_topic.arn,
   ]
 }

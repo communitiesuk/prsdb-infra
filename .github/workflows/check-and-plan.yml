@@ -15,6 +15,7 @@ permissions:
 env:
   TF_VAR_critical_alarm_email_address: ${{ secrets.CRITICAL_ALARMS_EMAIL }}
   TF_VAR_non_critical_alarm_email_address: ${{ secrets.NON_CRITICAL_ALARMS_EMAIL }}
+  TF_VAR_rootly_webhook_url: ${{ secrets.ROOTLY_WEBHOOK_URL }}
 
 jobs:
   validate-target-environment:
@@ -172,6 +173,7 @@ jobs:
     env:
       TF_VAR_critical_alarm_email_address: ''
       TF_VAR_non_critical_alarm_email_address: ''
+      TF_VAR_rootly_webhook_url: ''
     permissions:
       contents: read
     steps:

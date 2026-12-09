@@ -11,6 +11,14 @@ resource "aws_sns_topic_subscription" "critical_alarm_email_subscription" {
   endpoint  = var.critical_alarm_email_address
 }
 
+resource "aws_sns_topic_subscription" "critical_alarm_rootly_subscription" {
+  count                  = nonsensitive(var.rootly_webhook_url == null) ? 0 : 1
+  topic_arn              = aws_sns_topic.critical_alarm_sns_topic.arn
+  protocol               = "https"
+  endpoint               = var.rootly_webhook_url
+  endpoint_auto_confirms = true
+}
+
 # non-sensitive
 # tfsec:ignore:aws-sns-enable-topic-encryption
 resource "aws_sns_topic" "non_critical_alarm_sns_topic" {
@@ -43,6 +51,16 @@ resource "aws_sns_topic_subscription" "us_east_1_critical_alarm_email_subscripti
   topic_arn = aws_sns_topic.us_east_1_critical_alarm_sns_topic[0].arn
   protocol  = "email"
   endpoint  = var.critical_alarm_email_address
+}
+
+resource "aws_sns_topic_subscription" "us_east_1_critical_alarm_rootly_subscription" {
+  count    = var.create_us_east_1_critical_alarm_topic && !nonsensitive(var.rootly_webhook_url == null) ? 1 : 0
+  provider = aws.us-east-1
+
+  topic_arn              = aws_sns_topic.us_east_1_critical_alarm_sns_topic[0].arn
+  protocol               = "https"
+  endpoint               = var.rootly_webhook_url
+  endpoint_auto_confirms = true
 }
 
 moved {

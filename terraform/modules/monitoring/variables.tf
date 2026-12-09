@@ -169,3 +169,10 @@ variable "external_health_check" {
     error_message = "The external health check alarm needs the us-east-1 critical alarm topic, so create_us_east_1_critical_alarm_topic must be true."
   }
 }
+
+variable "rootly_webhook_url" {
+  description = "Webhook URL of the Rootly CloudWatch alert source, or null to not send critical alarms to Rootly"
+  type        = string
+  default     = null
+  sensitive   = true
+}

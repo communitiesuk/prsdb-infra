@@ -73,9 +73,11 @@ override_resource {
 }
 
 variables {
-  environment_name                   = "production"
-  critical_alarm_email_address       = "critical@example.com"
-  non_critical_alarm_email_address   = "noncritical@example.com"
+  environment_name                 = "production"
+  critical_alarm_email_address     = "critical@example.com"
+  non_critical_alarm_email_address = "noncritical@example.com"
+  # Overrides the TF_VAR_rootly_webhook_url set for the whole CI workflow
+  rootly_webhook_url                 = null
   cloudwatch_log_expiration_days     = 30
   ecs_cluster_name                   = "production-app"
   ecs_service_name                   = "production-app"
@@ -173,5 +175,74 @@ run "database_storage_description_without_autoscaling" {
   assert {
     condition     = !strcontains(aws_cloudwatch_metric_alarm.rds_storage.alarm_description, "autoscaling")
     error_message = "Without storage autoscaling, the description must not mention it."
+  }
+}
+
+run "every_alarm_resolves_through_its_alarm_topic" {
+  command = apply
+
+  variables {
+    elasticache_cluster_ids            = ["production-redis"]
+    elasticache_serverless_cache_names = ["production-prsdb-cache"]
+  }
+
+  assert {
+    condition = alltrue([
+      for alarm in concat(
+        [
+          aws_cloudwatch_metric_alarm.assume_role_with_saml,
+          aws_cloudwatch_metric_alarm.root_account_usage,
+          aws_cloudwatch_metric_alarm.unauthorized_api_calls,
+          aws_cloudwatch_metric_alarm.iam_policy_changes,
+          aws_cloudwatch_metric_alarm.cloudtrail_config_changes,
+          aws_cloudwatch_metric_alarm.s3_bucket_policy_changes,
+          aws_cloudwatch_metric_alarm.network_gateway_changes,
+          aws_cloudwatch_metric_alarm.route_tables_changes,
+          aws_cloudwatch_metric_alarm.vpc_changes,
+          aws_cloudwatch_metric_alarm.organization_changes,
+          aws_cloudwatch_metric_alarm.rds_backup_replication_at_risk,
+          aws_cloudwatch_metric_alarm.s3_backup_at_risk,
+          aws_cloudwatch_metric_alarm.webapp_at_max_capacity[0],
+          aws_cloudwatch_metric_alarm.webapp_running_below_minimum[0],
+          aws_cloudwatch_metric_alarm.ecs_cpu_usage,
+          aws_cloudwatch_metric_alarm.ecs_memory_usage,
+          aws_cloudwatch_metric_alarm.ecs_task_start_failure,
+          aws_cloudwatch_metric_alarm.rds_cpu_usage,
+          aws_cloudwatch_metric_alarm.rds_storage,
+          aws_cloudwatch_metric_alarm.rds_connections,
+          aws_cloudwatch_metric_alarm.alb_no_healthy_hosts,
+          aws_cloudwatch_metric_alarm.ecs_task_failed_elb_health_checks,
+        ],
+        values(aws_cloudwatch_metric_alarm.alb_error_rate),
+        values(aws_cloudwatch_metric_alarm.elasticache_cpu_usage),
+        values(aws_cloudwatch_metric_alarm.elasticache_memory_usage),
+        values(aws_cloudwatch_metric_alarm.elasticache_throttled_commands),
+        values(aws_cloudwatch_metric_alarm.elasticache_cache_bytes),
+        values(aws_cloudwatch_metric_alarm.elasticache_ecpu),
+      ) : length(alarm.alarm_actions) > 0 && alarm.ok_actions == alarm.alarm_actions
+    ])
+    error_message = "Every alarm must send OK to the same topic as ALARM, so Rootly resolves it."
+  }
+}
+run "rootly_not_subscribed_without_a_webhook_url" {
+  command = plan
+
+  assert {
+    condition     = length(aws_sns_topic_subscription.critical_alarm_rootly_subscription) == 0
+    error_message = "Only environments given a Rootly webhook URL subscribe Rootly."
+  }
+}
+
+run "rootly_subscribed_to_the_critical_topic" {
+  command = plan
+
+  variables {
+    rootly_webhook_url = "https://webhooks.rootly.com/test"
+  }
+
+  assert {
+    condition = (aws_sns_topic_subscription.critical_alarm_rootly_subscription[0].protocol == "https" &&
+    aws_sns_topic_subscription.critical_alarm_rootly_subscription[0].endpoint == "https://webhooks.rootly.com/test")
+    error_message = "The critical alarm topic must send to Rootly over HTTPS."
   }
 }

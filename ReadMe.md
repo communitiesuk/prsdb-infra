@@ -227,6 +227,18 @@ In production, `IP_RESTRICTIONS_ON` controls the global CloudFront IP restrictio
 
 Sentry's uptime monitoring IPs are included in the global IP allowlist in Integration, Test and Production (but not in the Production council allowlist), so Sentry uptime checks are not blocked. Sentry may change these IPs without notice: if uptime monitors start failing with blocked requests, compare the lists against https://sentry.io/api/0/uptime-ips/.
 
+### Alarms and Rootly
+
+Each environment has a critical and a non-critical alarm topic, emailing the addresses in the `CRITICAL_ALARMS_EMAIL` and `NON_CRITICAL_ALARMS_EMAIL` environment secrets, and a scheduled tasks alarm topic, which emails the non-critical address. Environments that set `create_us_east_1_critical_alarm_topic` also have a critical alarm topic in us-east-1, emailing the same address, for alarms on metrics only published there. Only put alarms on the critical topic if on-call can act on them out of hours.
+
+In production, the critical topics also send to a Rootly AWS CloudWatch alert source over HTTPS. Its webhook URL is the `ROOTLY_WEBHOOK_URL` production environment secret. Rootly opens an alert when an alarm goes into ALARM, and resolves it when the alarm goes back to OK, so every alarm needs `ok_actions` set to the same topic as its `alarm_actions`. The non-critical and scheduled tasks topics only send email.
+
+The following are set up by hand in Rootly, by an On-Call Admin:
+
+- The alert source's default urgency is High, which pages out of hours.
+- The alert source's description template is `{{ alert.data.Message.AlarmDescription }}`.
+- Alert grouping puts the external health check, no healthy hosts and 5xx alerts into one incident, as they usually have the same cause.
+
 ### Webapp service scaling
 
 Production and NFT webapp services use CPU target tracking. NFT's minimum, maximum and CPU target are configurable with `webapp_scaling_min_capacity`, `webapp_scaling_max_capacity` and `webapp_scaling_cpu_target`. Production's maximum of 15 is provisional: rerun the performance load test and review the result before applying to Production.
