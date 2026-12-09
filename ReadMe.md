@@ -218,6 +218,8 @@ If there are problems, it may be necessary to make updates manually from the ter
 
 In production, `IP_RESTRICTIONS_ON` controls the global CloudFront IP restriction. When it is disabled, all hostnames except the public landlord hostname remain restricted to the same IPv4 allowlist. Detectify scanner IPs are allowed by an earlier WAF rule.
 
+Sentry's uptime monitoring IPs are included in the global IP allowlist in Integration, Test and Production (but not in the Production council allowlist), so Sentry uptime checks are not blocked. Sentry may change these IPs without notice: if uptime monitors start failing with blocked requests, compare the lists against https://sentry.io/api/0/uptime-ips/.
+
 ### Webapp service scaling
 
 Production and NFT webapp services use CPU target tracking. NFT's minimum, maximum and CPU target are configurable with `webapp_scaling_min_capacity`, `webapp_scaling_max_capacity` and `webapp_scaling_cpu_target`. Production's maximum of 15 is provisional: rerun the performance load test and review the result before applying to Production.
