@@ -69,6 +69,22 @@ jobs:
         working-directory: terraform/${{ inputs.environment }}/backend
         run: terraform validate
 
+      - name: Terraform init production-backup folder
+        working-directory: terraform/production-backup
+        run: terraform init -backend=false
+
+      - name: Terraform validate production-backup folder
+        working-directory: terraform/production-backup
+        run: terraform validate
+
+      - name: Terraform init production-backup backend folder
+        working-directory: terraform/production-backup/backend
+        run: terraform init -backend=false
+
+      - name: Terraform validate production-backup backend folder
+        working-directory: terraform/production-backup/backend
+        run: terraform validate
+
   tflint:
     name: tflint
     needs: validate-target-environment
