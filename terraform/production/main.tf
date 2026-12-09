@@ -49,7 +49,7 @@ locals {
   # Default max_connections for the instance class, found by running SHOW max_connections on the database
   # (see "Connecting to the database" in the ReadMe). Only used for alarm thresholds; this doesn't set max_connections
   # on the database. If the max connections alarm triggers, worth double checking that this value is still close to reality.
-  database_estimated_max_connections = 3604
+  database_estimated_max_connections = 3442
 
   scheduled_tasks = jsondecode(file("${path.module}/scheduled_tasks.json"))
 
