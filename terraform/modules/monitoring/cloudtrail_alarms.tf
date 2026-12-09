@@ -18,6 +18,26 @@ resource "aws_cloudwatch_metric_alarm" "assume_role_with_saml" {
   ]
 }
 
+resource "aws_cloudwatch_metric_alarm" "root_account_usage" {
+  alarm_name          = "${var.environment_name}-root-account-usage"
+  alarm_description   = "The root user has been used"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  metric_name         = aws_cloudwatch_log_metric_filter.root_account_usage.name
+  namespace           = "LogMetrics"
+  evaluation_periods  = 1
+  period              = 60
+  threshold           = 1
+  statistic           = "Sum"
+
+  alarm_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
+  ok_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
+}
+
 resource "aws_cloudwatch_metric_alarm" "unauthorized_api_calls" {
   alarm_name          = "unauthorized-api-calls-${var.environment_name}"
   alarm_description   = "There have been >=3 unauthorized calls to the AWS API in the last minute"
