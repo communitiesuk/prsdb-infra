@@ -142,8 +142,8 @@ variable "backed_up_s3_bucket_names" {
   type        = list(string)
 }
 
-variable "create_us_east_1_critical_alarm_topic" {
-  description = "Whether to create a critical alarm SNS topic in us-east-1, needed by alarms on metrics only published there, such as Route 53 health checks"
+variable "create_us_east_1_alarm_topics" {
+  description = "Whether to create the critical and non-critical alarm SNS topics in us-east-1, needed by alarms on metrics only published there, such as Route 53 health checks, and CloudFront and Shield metrics"
   type        = bool
   default     = false
 }
@@ -156,8 +156,8 @@ variable "external_health_check" {
   default = null
 
   validation {
-    condition     = var.external_health_check == null || var.create_us_east_1_critical_alarm_topic
-    error_message = "The external health check alarm needs the us-east-1 critical alarm topic, so create_us_east_1_critical_alarm_topic must be true."
+    condition     = var.external_health_check == null || var.create_us_east_1_alarm_topics
+    error_message = "The external health check alarm needs the us-east-1 alarm topics, so create_us_east_1_alarm_topics must be true."
   }
 }
 
