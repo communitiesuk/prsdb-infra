@@ -298,7 +298,6 @@ module "file_upload" {
   webapp_task_execution_role_name  = module.ecr.webapp_ecs_task_role_name
   async_worker_ecs_task_role_name  = module.ecr.async_worker_ecs_task_role_name
   non_critical_alarm_sns_topic_arn = one(module.monitoring[*].non_critical_alarm_sns_topic_arn)
-  critical_alarm_sns_topic_arn     = one(module.monitoring[*].critical_alarm_sns_topic_arn)
 }
 
 module "backup" {
@@ -332,12 +331,14 @@ module "monitoring" {
   critical_alarm_email_address            = var.critical_alarm_email_address
   non_critical_alarm_email_address        = var.non_critical_alarm_email_address
   alb_name                                = module.frontdoor.load_balancer.name
+  cloudfront_distribution_id              = module.frontdoor.cloudfront_distribution_id
   alb_arn_suffix                          = module.frontdoor.load_balancer.arn_suffix
   alb_target_group_arn_suffix             = module.frontdoor.load_balancer.target_group_arn_suffix
   ecs_cluster_name                        = var.task_definition_created ? module.ecs_service[0].ecs_cluster_name : ""
   ecs_service_name                        = var.task_definition_created ? module.ecs_service[0].ecs_service_name : ""
   webapp_scaling_min_capacity             = var.webapp_scaling_min_capacity
   webapp_scaling_max_capacity             = var.webapp_scaling_max_capacity
+  webapp_scaling_cpu_target               = var.webapp_scaling_cpu_target
   elasticache_cluster_ids                 = toset(module.redis.redis_cluster_ids)
   database_allocated_storage              = local.database_allocated_storage
   database_max_allocated_storage          = local.database_max_allocated_storage
@@ -358,7 +359,6 @@ module "email_queue" {
   webapp_ecs_task_role_name        = module.ecr.webapp_ecs_task_role_name
   async_worker_ecs_task_role_name  = module.ecr.async_worker_ecs_task_role_name
   non_critical_alarm_sns_topic_arn = one(module.monitoring[*].non_critical_alarm_sns_topic_arn)
-  critical_alarm_sns_topic_arn     = one(module.monitoring[*].critical_alarm_sns_topic_arn)
 }
 
 module "scheduled_tasks" {
