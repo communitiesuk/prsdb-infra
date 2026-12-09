@@ -12,5 +12,6 @@
   "maintenance",
   ".well-known",
   "system-operator",
-  "cross-site-entry"
+  "cross-site-entry",
+  "accessibility-statement"
 ]
