@@ -22,6 +22,7 @@ variables {
   ecs_cluster_name                   = "integration-app"
   ecs_service_name                   = "integration-app"
   database_identifier                = "integration-db"
+  database_estimated_max_connections = 190
   database_allocated_storage         = 20
   backup_replication_kms_key_arn     = "arn:aws:kms:eu-west-1:123456789012:key/12345678-1234-1234-1234-123456789012"
   elasticache_cluster_ids            = ["legacy-001"]

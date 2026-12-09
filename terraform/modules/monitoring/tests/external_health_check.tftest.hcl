@@ -22,6 +22,7 @@ variables {
   ecs_cluster_name                   = "production-app"
   ecs_service_name                   = "production-app"
   database_identifier                = "production-db"
+  database_estimated_max_connections = 3604
   database_allocated_storage         = 20
   backup_replication_kms_key_arn     = "arn:aws:kms:eu-west-1:123456789012:key/12345678-1234-1234-1234-123456789012"
   elasticache_serverless_cache_names = ["production-prsdb-cache"]
