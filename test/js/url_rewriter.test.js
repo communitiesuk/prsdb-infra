@@ -629,6 +629,17 @@ describe('url_rewriter', () => {
             expect(new_event.headers.host.value + new_event.uri).toBe('https://register-rental-property.communities.gov.uk/cookies');
         });
 
+        it('returns the original url for the /accessibility-statement endpoint', () => {
+            // given
+            const event = createRequestEvent(registerRentalPropertyHost, '/accessibility-statement');
+
+            // when
+            const new_event = url_rewriter(event);
+
+            // then
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-rental-property.communities.gov.uk/accessibility-statement');
+        });
+
         it('returns the original url for the /maintenance endpoint', () => {
             // given
             const event = createRequestEvent(registerRentalPropertyHost, '/maintenance');
@@ -805,6 +816,17 @@ describe('url_rewriter', () => {
 
             // then
             expect(new_event.headers.host.value + new_event.uri).toBe('https://check-rental-property-or-landlord.communities.gov.uk/cookies');
+        });
+
+        it('returns the original url for the /accessibility-statement endpoint', () => {
+            // given
+            const event = createRequestEvent(checkRentalPropertyOrLandlordHost, '/accessibility-statement');
+
+            // when
+            const new_event = url_rewriter(event);
+
+            // then
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://check-rental-property-or-landlord.communities.gov.uk/accessibility-statement');
         });
 
         it('returns the original url for the /maintenance endpoint', () => {
