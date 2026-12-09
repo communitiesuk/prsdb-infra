@@ -11,6 +11,14 @@ resource "aws_sns_topic_subscription" "critical_alarm_email_subscription" {
   endpoint  = var.critical_alarm_email_address
 }
 
+resource "aws_sns_topic_subscription" "critical_alarm_rootly_subscription" {
+  count                  = nonsensitive(var.rootly_webhook_url == null) ? 0 : 1
+  topic_arn              = aws_sns_topic.critical_alarm_sns_topic.arn
+  protocol               = "https"
+  endpoint               = var.rootly_webhook_url
+  endpoint_auto_confirms = true
+}
+
 # non-sensitive
 # tfsec:ignore:aws-sns-enable-topic-encryption
 resource "aws_sns_topic" "non_critical_alarm_sns_topic" {
@@ -22,6 +30,14 @@ resource "aws_sns_topic_subscription" "non_critical_alarm_email_subscription" {
   topic_arn = aws_sns_topic.non_critical_alarm_sns_topic.arn
   protocol  = "email"
   endpoint  = var.non_critical_alarm_email_address
+}
+
+resource "aws_sns_topic_subscription" "non_critical_alarm_rootly_subscription" {
+  count                  = nonsensitive(var.rootly_webhook_url == null) ? 0 : 1
+  topic_arn              = aws_sns_topic.non_critical_alarm_sns_topic.arn
+  protocol               = "https"
+  endpoint               = var.rootly_webhook_url
+  endpoint_auto_confirms = true
 }
 
 # CloudWatch alarms can only notify SNS topics in their own region, so alarms on metrics only published in us-east-1

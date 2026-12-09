@@ -67,23 +67,25 @@ variables {
   environment_name                 = "production"
   critical_alarm_email_address     = "critical@example.com"
   non_critical_alarm_email_address = "noncritical@example.com"
-  cloudwatch_log_expiration_days   = 30
-  ecs_cluster_name                 = "production-app"
-  ecs_service_name                 = "production-app"
-  database_identifier              = "production-database"
-  database_allocated_storage       = 100
-  backup_replication_kms_key_arn   = "arn:aws:kms:eu-west-1:123456789012:key/12345678-1234-1234-1234-123456789012"
-  elasticache_cluster_ids          = []
-  alb_name                         = "alb-production"
-  cloudfront_distribution_id       = "test-distribution-id"
-  alb_arn_suffix                   = "app/alb-production/1234567890123456"
-  alb_target_group_arn_suffix      = "targetgroup/production/1234567890123456"
-  webapp_ecs_task_role_name        = "production-webapp"
-  backup_vault_kms_key_arns        = ["arn:aws:kms:eu-west-2:123456789012:key/12345678-1234-1234-1234-123456789012"]
-  backup_role_arn                  = "arn:aws:iam::123456789012:role/prsdb-AWSBackup-role-production"
-  backed_up_s3_bucket_names        = ["prsdb-uploaded-files-production"]
-  webapp_scaling_min_capacity      = 2
-  webapp_scaling_max_capacity      = 12
+  # Overrides the TF_VAR_rootly_webhook_url set for the whole CI workflow
+  rootly_webhook_url             = null
+  cloudwatch_log_expiration_days = 30
+  ecs_cluster_name               = "production-app"
+  ecs_service_name               = "production-app"
+  database_identifier            = "production-database"
+  database_allocated_storage     = 100
+  backup_replication_kms_key_arn = "arn:aws:kms:eu-west-1:123456789012:key/12345678-1234-1234-1234-123456789012"
+  elasticache_cluster_ids        = []
+  alb_name                       = "alb-production"
+  cloudfront_distribution_id     = "test-distribution-id"
+  alb_arn_suffix                 = "app/alb-production/1234567890123456"
+  alb_target_group_arn_suffix    = "targetgroup/production/1234567890123456"
+  webapp_ecs_task_role_name      = "production-webapp"
+  backup_vault_kms_key_arns      = ["arn:aws:kms:eu-west-2:123456789012:key/12345678-1234-1234-1234-123456789012"]
+  backup_role_arn                = "arn:aws:iam::123456789012:role/prsdb-AWSBackup-role-production"
+  backed_up_s3_bucket_names      = ["prsdb-uploaded-files-production"]
+  webapp_scaling_min_capacity    = 2
+  webapp_scaling_max_capacity    = 12
   elasticache_serverless_alarm_thresholds = {
     bytes       = 150000000
     ecpu_minute = 20000
@@ -159,5 +161,113 @@ run "database_storage_description_without_autoscaling" {
   assert {
     condition     = !strcontains(aws_cloudwatch_metric_alarm.rds_storage.alarm_description, "autoscaling")
     error_message = "Without storage autoscaling, the description must not mention it."
+  }
+}
+
+run "every_alarm_resolves_through_its_alarm_topic" {
+  command = apply
+
+  variables {
+    elasticache_cluster_ids            = ["production-redis"]
+    elasticache_serverless_cache_names = ["production-prsdb-cache"]
+  }
+
+  assert {
+    condition = alltrue([
+      for alarm in concat(
+        [
+          aws_cloudwatch_metric_alarm.assume_role_with_saml,
+          aws_cloudwatch_metric_alarm.unauthorized_api_calls,
+          aws_cloudwatch_metric_alarm.iam_policy_changes,
+          aws_cloudwatch_metric_alarm.cloudtrail_config_changes,
+          aws_cloudwatch_metric_alarm.s3_bucket_policy_changes,
+          aws_cloudwatch_metric_alarm.network_gateway_changes,
+          aws_cloudwatch_metric_alarm.route_tables_changes,
+          aws_cloudwatch_metric_alarm.vpc_changes,
+          aws_cloudwatch_metric_alarm.organization_changes,
+          aws_cloudwatch_metric_alarm.rds_backup_replication_at_risk,
+          aws_cloudwatch_metric_alarm.s3_backup_at_risk,
+          aws_cloudwatch_metric_alarm.webapp_at_max_capacity[0],
+          aws_cloudwatch_metric_alarm.webapp_running_below_minimum[0],
+          aws_cloudwatch_metric_alarm.ecs_cpu_usage,
+          aws_cloudwatch_metric_alarm.ecs_memory_usage,
+          aws_cloudwatch_metric_alarm.ecs_task_start_failure,
+          aws_cloudwatch_metric_alarm.rds_cpu_usage,
+          aws_cloudwatch_metric_alarm.rds_storage,
+          aws_cloudwatch_metric_alarm.alb_no_healthy_hosts,
+          aws_cloudwatch_metric_alarm.ecs_task_failed_elb_health_checks,
+        ],
+        values(aws_cloudwatch_metric_alarm.alb_error_rate),
+        values(aws_cloudwatch_metric_alarm.elasticache_cpu_usage),
+        values(aws_cloudwatch_metric_alarm.elasticache_memory_usage),
+        values(aws_cloudwatch_metric_alarm.elasticache_throttled_commands),
+        values(aws_cloudwatch_metric_alarm.elasticache_cache_bytes),
+        values(aws_cloudwatch_metric_alarm.elasticache_ecpu),
+      ) : length(alarm.alarm_actions) > 0 && alarm.ok_actions == alarm.alarm_actions
+    ])
+    error_message = "Every alarm must send OK to the same topic as ALARM, so Rootly resolves it."
+  }
+}
+run "rootly_not_subscribed_without_a_webhook_url" {
+  command = plan
+
+  assert {
+    condition = (length(aws_sns_topic_subscription.critical_alarm_rootly_subscription) == 0 &&
+    length(aws_sns_topic_subscription.non_critical_alarm_rootly_subscription) == 0)
+    error_message = "Only environments given a Rootly webhook URL subscribe Rootly."
+  }
+}
+
+run "rootly_subscribed_to_both_alarm_topics" {
+  command = plan
+
+  variables {
+    rootly_webhook_url = "https://webhooks.rootly.com/test"
+  }
+
+  assert {
+    condition = alltrue([
+      for subscription in [
+        aws_sns_topic_subscription.critical_alarm_rootly_subscription[0],
+        aws_sns_topic_subscription.non_critical_alarm_rootly_subscription[0],
+      ] : subscription.protocol == "https" && subscription.endpoint == "https://webhooks.rootly.com/test"
+    ])
+    error_message = "Both alarm topics must send to Rootly over HTTPS."
+  }
+}
+run "paging_alarms_link_their_ooh_runbook" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for alarm in [
+        { description = aws_cloudwatch_metric_alarm.assume_role_with_saml.alarm_description, page = "1152417824" },
+        { description = aws_cloudwatch_metric_alarm.unauthorized_api_calls.alarm_description, page = "1152188664" },
+        { description = aws_cloudwatch_metric_alarm.iam_policy_changes.alarm_description, page = "1152188664" },
+        { description = aws_cloudwatch_metric_alarm.cloudtrail_config_changes.alarm_description, page = "1152516123" },
+        { description = aws_cloudwatch_metric_alarm.s3_bucket_policy_changes.alarm_description, page = "1152188664" },
+        { description = aws_cloudwatch_metric_alarm.network_gateway_changes.alarm_description, page = "1152188664" },
+        { description = aws_cloudwatch_metric_alarm.route_tables_changes.alarm_description, page = "1152188664" },
+        { description = aws_cloudwatch_metric_alarm.vpc_changes.alarm_description, page = "1152188664" },
+        { description = aws_cloudwatch_metric_alarm.organization_changes.alarm_description, page = "1152122999" },
+        { description = aws_cloudwatch_metric_alarm.rds_backup_replication_at_risk.alarm_description, page = "1152385039" },
+        { description = aws_cloudwatch_metric_alarm.s3_backup_at_risk.alarm_description, page = "1152385039" },
+        { description = aws_cloudwatch_metric_alarm.rds_cpu_usage.alarm_description, page = "1152057465" },
+        { description = aws_cloudwatch_metric_alarm.rds_storage.alarm_description, page = "1152417806" },
+        { description = aws_cloudwatch_metric_alarm.alb_no_healthy_hosts.alarm_description, page = "1151959147" },
+        { description = aws_cloudwatch_metric_alarm.alb_error_rate["5xx-target"].alarm_description, page = "1152450600" },
+        { description = aws_cloudwatch_metric_alarm.alb_error_rate["5xx-elb"].alarm_description, page = "1152450600" },
+      ] : endswith(trimspace(alarm.description), "Runbook: https://mhclgdigital.atlassian.net/wiki/spaces/PDDH/pages/${alarm.page}")
+      && length(alarm.description) <= 1024
+    ])
+    error_message = "Each paging alarm's description must end with a link to its runbook in the OOH playbook."
+  }
+
+  assert {
+    condition = alltrue([
+      for alarm in [aws_cloudwatch_metric_alarm.alb_error_rate["4xx-target"], aws_cloudwatch_metric_alarm.alb_error_rate["4xx-elb"]] :
+      !strcontains(alarm.alarm_description, "Runbook")
+    ])
+    error_message = "4xx alarms don't page, so have no OOH runbook."
   }
 }

@@ -218,6 +218,20 @@ If there are problems, it may be necessary to make updates manually from the ter
 
 In production, `IP_RESTRICTIONS_ON` controls the global CloudFront IP restriction. When it is disabled, all hostnames except the public landlord hostname remain restricted to the same IPv4 allowlist. Detectify scanner IPs are allowed by an earlier WAF rule.
 
+### Alarms and Rootly
+
+Each environment has a critical and a non-critical alarm topic, emailing the addresses in the `CRITICAL_ALARMS_EMAIL` and `NON_CRITICAL_ALARMS_EMAIL` environment secrets, and a scheduled tasks alarm topic, which emails the non-critical address. Only put alarms on the critical topic if on-call can act on them out of hours.
+
+In production, these topics also send to a Rootly AWS CloudWatch alert source over HTTPS. Its webhook URL is the `ROOTLY_WEBHOOK_URL` production environment secret. Rootly opens an alert when an alarm goes into ALARM, and resolves it when the alarm goes back to OK, so every alarm needs `ok_actions` set to the same topic as its `alarm_actions`.
+
+The following are set up by hand in Rootly, by an On-Call Admin:
+
+- The alert source's default urgency is High, which pages out of hours. Urgency rules set it to Low when `$.TopicArn` **is** the full ARN of the non-critical or scheduled tasks topic. Use "is", not "contains", as "non-critical" contains "critical".
+- The alert source's description template is `{{ alert.data.Message.AlarmDescription }}`.
+- Alert grouping puts the external health check, no healthy hosts and 5xx alerts into one incident, as they usually have the same cause.
+
+Each alarm that pages links its runbook in the out-of-hours playbook at the end of its description, so the Rootly alert links straight to it. Add a runbook link to `terraform/modules/monitoring/runbooks.tf` when adding an alarm to the critical topic.
+
 ### Webapp service scaling
 
 Production and NFT webapp services use CPU target tracking. NFT's minimum, maximum and CPU target are configurable with `webapp_scaling_min_capacity`, `webapp_scaling_max_capacity` and `webapp_scaling_cpu_target`. Production's maximum of 15 is provisional: rerun the performance load test and review the result before applying to Production.

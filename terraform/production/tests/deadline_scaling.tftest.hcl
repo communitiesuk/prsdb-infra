@@ -27,6 +27,7 @@ variables {
   task_definition_created          = false
   critical_alarm_email_address     = "critical@example.com"
   non_critical_alarm_email_address = "noncritical@example.com"
+  rootly_webhook_url               = "https://webhooks.rootly.com/test"
 }
 
 run "deadline_windows" {

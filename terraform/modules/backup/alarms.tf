@@ -127,4 +127,5 @@ resource "aws_cloudwatch_metric_alarm" "backup_failure" {
     fix the cause, then check the next backup job completes without a status message.
   EOT
   alarm_actions     = local.non_critical_alarm_actions
+  ok_actions        = local.non_critical_alarm_actions
 }

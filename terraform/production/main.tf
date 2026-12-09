@@ -292,6 +292,7 @@ module "monitoring" {
   cloudwatch_log_expiration_days          = local.cloudwatch_log_expiration_days
   critical_alarm_email_address            = var.critical_alarm_email_address
   non_critical_alarm_email_address        = var.non_critical_alarm_email_address
+  rootly_webhook_url                      = var.rootly_webhook_url
   alb_name                                = module.frontdoor.load_balancer.name
   cloudfront_distribution_id              = module.frontdoor.cloudfront_distribution_id
   alb_arn_suffix                          = module.frontdoor.load_balancer.arn_suffix
@@ -334,4 +335,5 @@ module "scheduled_tasks" {
   task_role_arn           = module.ecr.webapp_ecs_task_role_arn
   task_execution_role_arn = module.ecr.ecs_task_execution_role_arn
   alarm_email_address     = var.non_critical_alarm_email_address
+  rootly_webhook_url      = var.rootly_webhook_url
 }
