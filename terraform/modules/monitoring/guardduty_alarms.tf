@@ -106,6 +106,7 @@ resource "aws_cloudwatch_metric_alarm" "guardduty_high_severity" {
     and raise it with the platform team, who administer GuardDuty and can add a suppression rule for the finding once it is resolved.
   EOT
   alarm_actions     = [aws_sns_topic.critical_alarm_sns_topic.arn]
+  ok_actions        = [aws_sns_topic.critical_alarm_sns_topic.arn]
 }
 
 resource "aws_cloudwatch_log_metric_filter" "guardduty_medium_severity" {
@@ -138,4 +139,5 @@ resource "aws_cloudwatch_metric_alarm" "guardduty_medium_severity" {
     Raise other findings with the platform team if they need action.
   EOT
   alarm_actions     = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
+  ok_actions        = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
 }

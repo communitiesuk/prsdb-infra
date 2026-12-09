@@ -212,6 +212,8 @@ run "every_alarm_resolves_through_its_alarm_topic" {
           aws_cloudwatch_metric_alarm.rds_connections,
           aws_cloudwatch_metric_alarm.alb_no_healthy_hosts,
           aws_cloudwatch_metric_alarm.ecs_task_failed_elb_health_checks,
+          aws_cloudwatch_metric_alarm.guardduty_high_severity,
+          aws_cloudwatch_metric_alarm.guardduty_medium_severity,
         ],
         values(aws_cloudwatch_metric_alarm.alb_error_rate),
         values(aws_cloudwatch_metric_alarm.elasticache_cpu_usage),
