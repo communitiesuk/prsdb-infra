@@ -42,7 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     outputs:
-      # expose the IP restrictions status on prod environment to subsequent jobs
+      # Expose the IP restrictions status on prod environment to subsequent jobs
       ip-restrictions-on: ${{ vars.IP_RESTRICTIONS_ON == 'true' }}
     steps:
       - name: Record change summary
