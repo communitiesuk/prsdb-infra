@@ -162,6 +162,16 @@ resource "aws_ssm_parameter" "plausible_transaction_event_start_date" {
   }
 }
 
+resource "aws_ssm_parameter" "sentry_uptime_monitor_id" {
+  name  = "${var.environment_name}-prsdb-sentry-uptime-monitor-id"
+  type  = "String"
+  value = "default_to_be_set_manually" # To be set manually on AWS to the ID in the Sentry uptime monitor's URL
+
+  lifecycle {
+    ignore_changes = [value]
+  }
+}
+
 resource "aws_ssm_parameter" "beta_feedback_team_email_address" {
   name  = "${var.environment_name}-prsdb-beta-feedback-team-email-address"
   type  = "String"
