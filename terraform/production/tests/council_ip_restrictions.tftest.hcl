@@ -50,7 +50,7 @@ run "production_global_restriction_enabled" {
   }
 
   assert {
-    condition     = tolist(local.ip_allowlist) == tolist(local.council_ip_allowlist) && length(local.council_ip_allowlist) > 0
-    error_message = "The global and council restrictions must use the same production allowlist."
+    condition     = tolist(local.ip_allowlist) == tolist(concat(local.council_ip_allowlist, local.sentry_uptime_ips)) && length(local.council_ip_allowlist) > 0
+    error_message = "The global restriction must use the production council allowlist plus the Sentry uptime monitoring IPs."
   }
 }

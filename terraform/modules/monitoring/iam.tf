@@ -92,6 +92,7 @@ moved {
 
 data "aws_iam_policy_document" "cloudwatch_to_critical_sns_policy_document" {
   statement {
+    sid    = "AllowCloudWatchPublish"
     effect = "Allow"
     actions = [
       "sns:Publish"
@@ -113,6 +114,7 @@ data "aws_iam_policy_document" "cloudwatch_to_critical_sns_policy_document" {
   }
 
   statement {
+    sid     = "DenyInsecureTransport"
     effect  = "Deny"
     actions = ["sns:Publish"]
     resources = [
@@ -132,6 +134,7 @@ data "aws_iam_policy_document" "cloudwatch_to_critical_sns_policy_document" {
 
 data "aws_iam_policy_document" "cloudwatch_to_non_critical_sns_policy_document" {
   statement {
+    sid    = "AllowCloudWatchPublish"
     effect = "Allow"
     actions = [
       "sns:Publish"
@@ -153,6 +156,7 @@ data "aws_iam_policy_document" "cloudwatch_to_non_critical_sns_policy_document" 
   }
 
   statement {
+    sid     = "DenyInsecureTransport"
     effect  = "Deny"
     actions = ["sns:Publish"]
     resources = [
@@ -174,6 +178,7 @@ data "aws_iam_policy_document" "cloudwatch_to_us_east_1_critical_sns_policy_docu
   count = var.create_us_east_1_critical_alarm_topic ? 1 : 0
 
   statement {
+    sid    = "AllowCloudWatchPublish"
     effect = "Allow"
     actions = [
       "sns:Publish"
@@ -195,6 +200,7 @@ data "aws_iam_policy_document" "cloudwatch_to_us_east_1_critical_sns_policy_docu
   }
 
   statement {
+    sid     = "DenyInsecureTransport"
     effect  = "Deny"
     actions = ["sns:Publish"]
     resources = [

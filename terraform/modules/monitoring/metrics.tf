@@ -1,3 +1,11 @@
+locals {
+  session_issuer_arn      = "$.userIdentity.sessionContext.sessionIssuer.arn"
+  account_role_arn_prefix = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role"
+  # A != test never matches a missing field, so root and IAM user events (which have no session issuer) are kept
+  # explicitly with NOT EXISTS
+  not_terraform_admin_role = "((${local.session_issuer_arn} NOT EXISTS) || (${local.session_issuer_arn} != \"${local.account_role_arn_prefix}/github-actions-terraform-admin\"))"
+}
+
 resource "aws_cloudwatch_log_metric_filter" "assume_role_with_saml" {
   log_group_name = module.cloudtrail_cloudwatch_group.name
   name           = "assume-role-with-saml-${var.environment_name}"
@@ -18,7 +26,12 @@ resource "aws_cloudwatch_log_metric_filter" "unauthorized_api_calls" {
   pattern        = <<EOT
     {(($.errorCode = UnauthorizedOperation) ||
       ($.errorCode = AccessDenied)) &&
-     ($.userIdentity.sessionContext.sessionIssuer.arn != "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/WizAccess-Role")}
+     (($.userAgent NOT EXISTS) || ($.userAgent != "[Amazon CloudFront]")) &&
+     ((${local.session_issuer_arn} NOT EXISTS) ||
+      ((${local.session_issuer_arn} != "${local.account_role_arn_prefix}/WizAccess-Role") &&
+       (${local.session_issuer_arn} != "${local.account_role_arn_prefix}/github-actions-terraform-admin") &&
+       (${local.session_issuer_arn} != "${local.account_role_arn_prefix}/aws-reserved/sso.amazonaws.com/*") &&
+       (${local.session_issuer_arn} != "${local.account_role_arn_prefix}/${var.environment_name}-read-only-investigator")))}
   EOT
 
   metric_transformation {
@@ -32,7 +45,7 @@ resource "aws_cloudwatch_log_metric_filter" "iam_policy_changes" {
   log_group_name = module.cloudtrail_cloudwatch_group.name
   name           = "iam-policy-changes-${var.environment_name}"
   pattern        = <<EOT
-    {($.eventName = DeleteGroupPolicy) ||
+    {(($.eventName = DeleteGroupPolicy) ||
      ($.eventName = DeleteRolePolicy) ||
      ($.eventName = DeleteUserPolicy) ||
      ($.eventName = PutGroupPolicy) ||
@@ -47,7 +60,8 @@ resource "aws_cloudwatch_log_metric_filter" "iam_policy_changes" {
      ($.eventName = AttachUserPolicy) ||
      ($.eventName = DetachUserPolicy) ||
      ($.eventName = AttachGroupPolicy)||
-     ($.eventName = DetachGroupPolicy)}
+     ($.eventName = DetachGroupPolicy)) &&
+     ${local.not_terraform_admin_role}}
   EOT
 
   metric_transformation {
@@ -79,7 +93,7 @@ resource "aws_cloudwatch_log_metric_filter" "s3_bucket_policy_changes" {
   log_group_name = module.cloudtrail_cloudwatch_group.name
   name           = "s3-bucket-policy-changes-${var.environment_name}"
   pattern        = <<EOT
-    {($.eventSource = s3.amazonaws.com) &&
+    {(($.eventSource = s3.amazonaws.com) &&
      (($.eventName = PutBucketAcl) ||
       ($.eventName = PutBucketPolicy) ||
       ($.eventName = PutBucketCors) ||
@@ -88,7 +102,8 @@ resource "aws_cloudwatch_log_metric_filter" "s3_bucket_policy_changes" {
       ($.eventName = DeleteBucketPolicy) ||
       ($.eventName = DeleteBucketCors) ||
       ($.eventName = DeleteBucketLifecycle) ||
-      ($.eventName = DeleteBucketReplication))}
+      ($.eventName = DeleteBucketReplication))) &&
+     ${local.not_terraform_admin_role}}
   EOT
 
   metric_transformation {
@@ -102,12 +117,13 @@ resource "aws_cloudwatch_log_metric_filter" "network_gateway_changes" {
   log_group_name = module.cloudtrail_cloudwatch_group.name
   name           = "network-gateway-changes-${var.environment_name}"
   pattern        = <<EOT
-    {($.eventName = CreateCustomerGateway) ||
+    {(($.eventName = CreateCustomerGateway) ||
      ($.eventName = DeleteCustomerGateway) ||
      ($.eventName = AttachInternetGateway) ||
      ($.eventName = CreateInternetGateway) ||
      ($.eventName = DeleteInternetGateway) ||
-     ($.eventName = DetachInternetGateway)}
+     ($.eventName = DetachInternetGateway)) &&
+     ${local.not_terraform_admin_role}}
   EOT
 
   metric_transformation {
@@ -121,13 +137,14 @@ resource "aws_cloudwatch_log_metric_filter" "route_tables_changes" {
   log_group_name = module.cloudtrail_cloudwatch_group.name
   name           = "route-tables-changes-${var.environment_name}"
   pattern        = <<EOT
-    {($.eventName = CreateRoute) ||
+    {(($.eventName = CreateRoute) ||
      ($.eventName = CreateRouteTable) ||
      ($.eventName = ReplaceRoute) ||
      ($.eventName = ReplaceRouteTableAssociation) ||
      ($.eventName = DeleteRouteTable) ||
      ($.eventName = DeleteRoute) ||
-     ($.eventName = DisassociateRouteTable)}
+     ($.eventName = DisassociateRouteTable)) &&
+     ${local.not_terraform_admin_role}}
   EOT
 
   metric_transformation {
@@ -141,7 +158,7 @@ resource "aws_cloudwatch_log_metric_filter" "vpc_changes" {
   log_group_name = module.cloudtrail_cloudwatch_group.name
   name           = "vpc-changes-${var.environment_name}"
   pattern        = <<EOT
-    {($.eventName = CreateVpc) ||
+    {(($.eventName = CreateVpc) ||
      ($.eventName = DeleteVpc) ||
      ($.eventName = ModifyVpcAttribute) ||
      ($.eventName = AcceptVpcPeeringConnection) ||
@@ -151,7 +168,8 @@ resource "aws_cloudwatch_log_metric_filter" "vpc_changes" {
      ($.eventName = AttachClassicLinkVpc) ||
      ($.eventName = DetachClassicLinkVpc) ||
      ($.eventName = DisableVpcClassicLink) ||
-     ($.eventName = EnableVpcClassicLink)}
+     ($.eventName = EnableVpcClassicLink)) &&
+     ${local.not_terraform_admin_role}}
   EOT
 
   metric_transformation {
@@ -308,7 +326,7 @@ resource "aws_cloudwatch_log_metric_filter" "s3_backup_bucket_notifications_chan
     {(($.eventName = PutBucketNotification) ||
       ($.eventName = PutBucketNotificationConfiguration)) &&
      (${join(" || ", [for name in var.backed_up_s3_bucket_names : "($.requestParameters.bucketName = \"${name}\")"])}) &&
-     ($.userIdentity.sessionContext.sessionIssuer.arn != "${var.backup_role_arn}")}
+     ((${local.session_issuer_arn} NOT EXISTS) || (${local.session_issuer_arn} != "${var.backup_role_arn}"))}
   EOT
 
   metric_transformation {

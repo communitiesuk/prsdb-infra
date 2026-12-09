@@ -63,7 +63,22 @@ locals {
     # XBP
     "81.128.224.18/32",
   ]
-  ip_allowlist = var.ip_restrictions_on ? local.council_ip_allowlist : []
+  # Sentry uptime monitoring (https://sentry.io/api/0/uptime-ips/). Not added to the council allowlist.
+  sentry_uptime_ips = [
+    "34.123.33.225/32",
+    "34.41.121.171/32",
+    "34.169.179.115/32",
+    "35.237.134.233/32",
+    "34.85.249.57/32",
+    "34.159.197.47/32",
+    "35.242.231.10/32",
+    "34.107.93.3/32",
+    "35.204.169.245/32",
+    "35.230.15.29/32",
+    "35.196.182.243/32",
+    "35.245.72.176/32",
+  ]
+  ip_allowlist = var.ip_restrictions_on ? concat(local.council_ip_allowlist, local.sentry_uptime_ips) : []
   detectify_ips = [
     "52.17.9.21/32",
     "52.17.98.131/32",
@@ -260,7 +275,6 @@ module "file_upload" {
   webapp_task_execution_role_name  = module.ecr.webapp_ecs_task_role_name
   async_worker_ecs_task_role_name  = module.ecr.async_worker_ecs_task_role_name
   non_critical_alarm_sns_topic_arn = one(module.monitoring[*].non_critical_alarm_sns_topic_arn)
-  critical_alarm_sns_topic_arn     = one(module.monitoring[*].critical_alarm_sns_topic_arn)
 }
 
 module "backup" {
@@ -323,7 +337,6 @@ module "email_queue" {
   webapp_ecs_task_role_name        = module.ecr.webapp_ecs_task_role_name
   async_worker_ecs_task_role_name  = module.ecr.async_worker_ecs_task_role_name
   non_critical_alarm_sns_topic_arn = one(module.monitoring[*].non_critical_alarm_sns_topic_arn)
-  critical_alarm_sns_topic_arn     = one(module.monitoring[*].critical_alarm_sns_topic_arn)
 }
 
 module "scheduled_tasks" {
