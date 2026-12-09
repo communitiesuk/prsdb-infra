@@ -421,16 +421,17 @@ See [Access logs for your Application Load Balancer](https://docs.aws.amazon.com
 AWS Backup backs up the safe bucket, which holds uploaded files that have passed virus scanning (`prsdb-uploaded-files-<environment>`), to the `prsdb-backup-vault-<environment>` backup vault in `eu-west-2`.
 A continuous backup lets the bucket be restored to any point in time within the retention period: 35 days in production and 7 days in integration, test, and NFT.
 Each day a snapshot of the bucket is also taken in `eu-west-2` and copied to the `prsdb-backup-vault-<environment>` backup vault in `eu-west-1`, kept for the same retention period.
+In NFT and production, each daily snapshot is also copied to the `prsdb-backup-vault-<environment>` backup vault in the [production backup account](#production-backup-account), kept for 90 days in production and 7 days in NFT.
 Objects that have been in a backup vault for 60 days move to AWS Backup's lower-cost storage tier.
 
-The backups are configured by the `backup` module and can be switched off per environment with `point_in_time_recovery_enabled` and `cross_region_copy_enabled` in `terraform/<environment>/main.tf`.
+The backups are configured by the `backup` module and can be switched off per environment with `point_in_time_recovery_enabled`, `cross_region_copy_enabled` and `cross_account_copy` in `terraform/<environment>/main.tf`.
 Switching them off stops new backups; existing recovery points are kept until they expire.
 The backup vaults' access policies stop anyone deleting recovery points or shortening their retention, so they are only removed when they expire.
 Changing `backup_retention_days` stops the current continuous backup and starts a new full one, which also triggers the `<environment>-backup-failure` alarm once.
 
 Continuous backups need the bucket's Amazon EventBridge notifications to stay on; if they are turned off, backups stop without any job failing.
 Two alarms watch the backups:
-- `<environment>-backup-failure` (non-critical): a backup job failed or completed with issues, a copy to `eu-west-1` failed, or a continuous backup stopped
+- `<environment>-backup-failure` (non-critical): a backup job failed or completed with issues, a copy to `eu-west-1` or the production backup account failed, or a continuous backup stopped
 - `s3-backup-at-risk-<environment>` (critical, pages the on-call developer in production): a backup vault, plan, selection or recovery point was deleted, a backup vault's access policy was changed or deleted, a backup vault KMS key was disabled or scheduled for deletion (except in NFT, where CloudTrail does not log KMS events), or the safe bucket's notification settings changed
 
 Terraform changes that delete a backup plan or selection, or change a backup vault's access policy or the bucket's notifications, also trigger these alarms once. Post in the Production Alarms chat before deploying such a change to production.
@@ -458,6 +459,21 @@ They are daily snapshots, so they restore the bucket as it was when the snapshot
 3. Leave **Restore ACLs** off.
 4. For encryption, choose SSE-S3 or a KMS key in `eu-west-1`; the bucket's `eu-west-2` key cannot be used.
 5. Choose the `prsdb-AWSBackup-role-<environment>` IAM role and start the restore.
+
+### Restoring the safe bucket from the backup account's copies
+
+Use the copies in the production backup account if the environment's own backups have been lost or cannot be trusted.
+They are daily snapshots, so they restore the bucket as it was when the snapshot was taken, not to any point in time.
+AWS Backup cannot restore across accounts, so first copy the recovery point back to the environment's account.
+
+1. In the production backup account's AWS Backup console in `eu-west-2`, open the `prsdb-backup-vault-<environment>` backup vault and select the recovery point for `arn:aws:s3:::prsdb-uploaded-files-<environment>`.
+2. Choose **Copy**, turn on **Copy to another account's vault**, and enter `arn:aws:backup:eu-west-2:<environment account id>:backup-vault:prsdb-backup-vault-<environment>`.
+3. Set the copy to expire a few days after you need it. Its age counts from when the snapshot was taken, not when it was copied, so add a few days to the recovery point's age: for example, 47 days for a recovery point taken 40 days ago. The environment's backup vault stops anyone deleting the copy before it expires.
+4. Choose the `prsdb-AWSBackup-copy-back-role-<environment>` IAM role, start the copy, and follow its progress under **Jobs** > **Copy jobs**.
+5. In the environment's account, open the `prsdb-backup-vault-<environment>` backup vault in `eu-west-2`, select the copied recovery point, choose **Restore**, and restore to a new bucket.
+6. Leave **Restore ACLs** off, choose the `alias/uploaded-files-encryption-<environment>` KMS key, then choose the `prsdb-AWSBackup-role-<environment>` IAM role and start the restore.
+
+Then copy the objects you need into the safe bucket, as in [Restoring the safe bucket](#restoring-the-safe-bucket).
 
 ## GuardDuty findings alarms
 
@@ -503,6 +519,8 @@ Each vault is encrypted with its own KMS key, `alias/backup-vault-<environment>`
 The key policy lets the environment's account use the key through AWS Backup and RDS, which it needs to copy a recovery point back for a restore.
 The vault's access policy lets only the environment's account copy into it, and stops anyone deleting recovery points or shortening their retention.
 Objects that have been in a vault for 60 days move to AWS Backup's lower-cost storage tier.
+Each vault also has a `prsdb-AWSBackup-copy-back-role-<environment>` IAM role, used to copy recovery points back to the environment's account for a restore (see [Restoring the safe bucket from the backup account's copies](#restoring-the-safe-bucket-from-the-backup-accounts-copies)).
+The environment's `eu-west-2` backup vault and its key accept copies from this account.
 
 Each vault has a Vault Lock in governance mode, which rejects new copies whose retention is outside its limits: 90 to 365 days for production and 7 to 35 days for NFT.
 Copies already in the vault keep the retention they were made with.

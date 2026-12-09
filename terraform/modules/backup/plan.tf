@@ -1,5 +1,6 @@
 locals {
-  backup_plan_enabled = var.point_in_time_recovery_enabled || var.cross_region_copy_enabled
+  daily_snapshot_enabled = var.cross_region_copy_enabled || var.cross_account_copy != null
+  backup_plan_enabled    = var.point_in_time_recovery_enabled || local.daily_snapshot_enabled
 }
 
 resource "aws_backup_plan" "main" {
@@ -26,7 +27,7 @@ resource "aws_backup_plan" "main" {
   }
 
   dynamic "rule" {
-    for_each = var.cross_region_copy_enabled ? [1] : []
+    for_each = local.daily_snapshot_enabled ? [1] : []
 
     content {
       rule_name         = "daily-snapshot"
@@ -39,11 +40,27 @@ resource "aws_backup_plan" "main" {
         delete_after = var.backup_retention_days
       }
 
-      copy_action {
-        destination_vault_arn = aws_backup_vault.eu_west_1.arn
+      dynamic "copy_action" {
+        for_each = var.cross_region_copy_enabled ? [1] : []
 
-        lifecycle {
-          delete_after = var.backup_retention_days
+        content {
+          destination_vault_arn = aws_backup_vault.eu_west_1.arn
+
+          lifecycle {
+            delete_after = var.backup_retention_days
+          }
+        }
+      }
+
+      dynamic "copy_action" {
+        for_each = var.cross_account_copy == null ? [] : [var.cross_account_copy]
+
+        content {
+          destination_vault_arn = "arn:aws:backup:${data.aws_region.current.region}:${copy_action.value.backup_account_id}:backup-vault:prsdb-backup-vault-${var.environment_name}"
+
+          lifecycle {
+            delete_after = copy_action.value.retention_days
+          }
         }
       }
     }

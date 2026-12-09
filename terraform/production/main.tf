@@ -297,6 +297,10 @@ module "backup" {
   point_in_time_recovery_enabled   = true
   cross_region_copy_enabled        = true
   non_critical_alarm_sns_topic_arn = var.task_definition_created ? module.monitoring[0].non_critical_alarm_sns_topic_arn : null
+  cross_account_copy = {
+    backup_account_id = "874783665258"
+    retention_days    = 90
+  }
 }
 
 module "monitoring" {
