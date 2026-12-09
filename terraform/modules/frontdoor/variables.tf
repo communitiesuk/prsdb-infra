@@ -135,3 +135,9 @@ variable "maintenance_mode_on" {
   description = "Indicates whether maintenance mode is on"
   default     = false
 }
+
+variable "external_health_check_host" {
+  type        = string
+  description = "Public hostname to run a Route 53 HTTPS health check against at /healthcheck, or null to skip the external health check"
+  default     = null
+}

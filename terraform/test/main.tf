@@ -248,7 +248,6 @@ module "file_upload" {
   webapp_task_execution_role_name  = module.ecr.webapp_ecs_task_role_name
   async_worker_ecs_task_role_name  = module.ecr.async_worker_ecs_task_role_name
   non_critical_alarm_sns_topic_arn = module.monitoring.non_critical_alarm_sns_topic_arn
-  critical_alarm_sns_topic_arn     = module.monitoring.critical_alarm_sns_topic_arn
 }
 
 module "backup" {
@@ -303,7 +302,6 @@ module "email_queue" {
   webapp_ecs_task_role_name        = module.ecr.webapp_ecs_task_role_name
   async_worker_ecs_task_role_name  = module.ecr.async_worker_ecs_task_role_name
   non_critical_alarm_sns_topic_arn = module.monitoring.non_critical_alarm_sns_topic_arn
-  critical_alarm_sns_topic_arn     = module.monitoring.critical_alarm_sns_topic_arn
 }
 
 module "scheduled_tasks" {

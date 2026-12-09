@@ -5,7 +5,7 @@ This repository contains the Terraform configuration for the infrastructure of t
 ## Connecting to AWS
 
 ---
-#### *WARNING*: Logging into the production environment either via the AWS start page or via the AWS CLI will trigger a critical alarm. You should inform the team via the releavnt Teams channel before triggering this alarm.
+#### *WARNING*: Logging into the production environment either via the AWS start page or via the AWS CLI will trigger a critical alarm, which pages the on-call developer. Post in the Production Alarms chat before logging in.
 
 ---
 
@@ -142,9 +142,9 @@ instructions; do not remove Terraform state locks as part of this procedure.
 
 Terraform configures production and NFT RDS with 100 GiB gp3 and a 500 GiB
 autoscaling ceiling.
-Storage cannot be reduced in place. The free-space alarm uses 10% of the initial
-allocation, not the current autoscaled size; an RDS event warns when the ceiling
-is approached.
+Storage cannot be reduced in place. The free-space alarm fires when less than
+5 GiB has been free for 5 minutes, which means storage autoscaling isn't keeping
+up; an RDS event warns when the ceiling is approached.
 
 ## Accessing deployed infrastructure
 
@@ -237,6 +237,14 @@ Use the [webapp performance plan](https://github.com/communitiesuk/prsdb-webapp/
 During the first weeks after switching Production traffic to Valkey, review observed `BytesUsedForCache` and the 60-second `Sum` of `ElastiCacheProcessingUnits` against actual workload. Account for the request mix, stored session sizes, effective session timeout, other cached data, background traffic and agreed headroom, then adjust the thresholds and record the evidence in the performance ramp-up plan. Reassess them before material traffic increases.
 
 Journey arrival rates are not HTTP request, concurrent-session or ECPU rates, and a short ramp alone does not establish retained-session storage over the full session lifetime. These alarms warn about usage; they do not impose capacity or spending caps.
+
+### External health check
+
+All other alarms run in eu-west-2, so a regional outage would silence them, and none of them would notice CloudFront or the WAF failing. To cover this, Production has a Route 53 HTTPS health check on `https://<app host>/healthcheck`. Requests go through CloudFront, the URL rewriter and the WAF. If the check is unhealthy for 3 minutes in a row, the `production-external-health-check` alarm in us-east-1 notifies the `production-critical-alarm-sns-topic-us-east-1` topic. Route 53 only publishes health check metrics in us-east-1, and an alarm can only notify a topic in its own region. The health check is also associated with the Shield Advanced protections for CloudFront and the load balancer, which Shield proactive engagement requires.
+
+The check only looks at the status code, and Route 53 does not follow redirects. So maintenance mode and the IP-restriction redirect both count as healthy.
+
+An environment opts in by passing `external_health_check_host` to the `frontdoor` module, and `create_us_east_1_critical_alarm_topic = true` and `module.frontdoor.external_health_check` to the `monitoring` module. The us-east-1 critical alarm topic is separate from the health check, so other alarms on us-east-1-only metrics (such as CloudFront) can reuse it. The host must be one of the CloudFront domain names. It must also be the local council IP restriction's `public_host`, because the WAF blocks Route 53's health checkers on any other host. Terraform preconditions enforce both rules, and the `monitoring` module rejects a health check without the us-east-1 topic. Production passes its app host.
 
 ### Redis to Valkey transition
 
@@ -400,11 +408,11 @@ The backup vaults' access policies stop anyone deleting recovery points or short
 Changing `backup_retention_days` stops the current continuous backup and starts a new full one, which also triggers the `<environment>-backup-failure` alarm once.
 
 Continuous backups need the bucket's Amazon EventBridge notifications to stay on; if they are turned off, backups stop without any job failing.
-Two non-critical alarms watch the backups:
-- `<environment>-backup-failure`: a backup job failed or completed with issues, a copy to `eu-west-1` failed, or a continuous backup stopped
-- `s3-backup-at-risk-<environment>`: a backup vault, plan, selection or recovery point was deleted, a backup vault's access policy was changed or deleted, a backup vault KMS key was disabled or scheduled for deletion (except in NFT, where CloudTrail does not log KMS events), or the safe bucket's notification settings changed
+Two alarms watch the backups:
+- `<environment>-backup-failure` (non-critical): a backup job failed or completed with issues, a copy to `eu-west-1` failed, or a continuous backup stopped
+- `s3-backup-at-risk-<environment>` (critical, pages the on-call developer in production): a backup vault, plan, selection or recovery point was deleted, a backup vault's access policy was changed or deleted, a backup vault KMS key was disabled or scheduled for deletion (except in NFT, where CloudTrail does not log KMS events), or the safe bucket's notification settings changed
 
-Terraform changes that delete a backup plan or selection, or change a backup vault's access policy or the bucket's notifications, also trigger these alarms once.
+Terraform changes that delete a backup plan or selection, or change a backup vault's access policy or the bucket's notifications, also trigger these alarms once. Post in the Production Alarms chat before deploying such a change to production.
 
 ### Restoring the safe bucket
 
