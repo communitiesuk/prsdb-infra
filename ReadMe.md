@@ -222,13 +222,13 @@ Sentry's uptime monitoring IPs are included in the global IP allowlist in Integr
 
 ### Alarms and Rootly
 
-Each environment has a critical and a non-critical alarm topic, emailing the addresses in the `CRITICAL_ALARMS_EMAIL` and `NON_CRITICAL_ALARMS_EMAIL` environment secrets, and a scheduled tasks alarm topic, which emails the non-critical address. Environments that set `create_us_east_1_alarm_topics` also have critical and non-critical alarm topics in us-east-1, emailing the same addresses, for alarms on metrics only published there. Only put alarms on the critical topic if on-call can act on them out of hours.
+Each environment has a critical and a non-critical alarm topic, emailing the addresses in the `CRITICAL_ALARMS_EMAIL` and `NON_CRITICAL_ALARMS_EMAIL` environment secrets, and a scheduled tasks alarm topic, which emails the non-critical address. Environments that set `create_us_east_1_critical_alarm_topic` also have a critical alarm topic in us-east-1, emailing the same address, for alarms on metrics only published there. Only put alarms on the critical topic if on-call can act on them out of hours.
 
-In production, these topics also send to a Rootly AWS CloudWatch alert source over HTTPS. Its webhook URL is the `ROOTLY_WEBHOOK_URL` production environment secret. Rootly opens an alert when an alarm goes into ALARM, and resolves it when the alarm goes back to OK, so every alarm needs `ok_actions` set to the same topic as its `alarm_actions`.
+In production, the critical topics also send to a Rootly AWS CloudWatch alert source over HTTPS. Its webhook URL is the `ROOTLY_WEBHOOK_URL` production environment secret. Rootly opens an alert when an alarm goes into ALARM, and resolves it when the alarm goes back to OK, so every alarm needs `ok_actions` set to the same topic as its `alarm_actions`. The non-critical and scheduled tasks topics only send email.
 
 The following are set up by hand in Rootly, by an On-Call Admin:
 
-- The alert source's default urgency is High, which pages out of hours. Urgency rules set it to Low when `$.TopicArn` **is** the full ARN of the non-critical, non-critical us-east-1 or scheduled tasks topic. Use "is", not "contains", as "non-critical" contains "critical".
+- The alert source's default urgency is High, which pages out of hours.
 - The alert source's description template is `{{ alert.data.Message.AlarmDescription }}`.
 - Alert grouping puts the external health check, no healthy hosts and 5xx alerts into one incident, as they usually have the same cause.
 
@@ -258,7 +258,7 @@ All other alarms run in eu-west-2, so a regional outage would silence them, and 
 
 The check only looks at the status code, and Route 53 does not follow redirects. So maintenance mode and the IP-restriction redirect both count as healthy.
 
-An environment opts in by passing `external_health_check_host` to the `frontdoor` module, and `create_us_east_1_alarm_topics = true` and `module.frontdoor.external_health_check` to the `monitoring` module. The us-east-1 alarm topics are separate from the health check, so other alarms on us-east-1-only metrics (such as CloudFront and Shield) can use them. The host must be one of the CloudFront domain names. It must also be the local council IP restriction's `public_host`, because the WAF blocks Route 53's health checkers on any other host. Terraform preconditions enforce both rules, and the `monitoring` module rejects a health check without the us-east-1 topic. Production passes its app host.
+An environment opts in by passing `external_health_check_host` to the `frontdoor` module, and `create_us_east_1_critical_alarm_topic = true` and `module.frontdoor.external_health_check` to the `monitoring` module. The us-east-1 critical alarm topic is separate from the health check, so other alarms on us-east-1-only metrics (such as CloudFront) can reuse it. The host must be one of the CloudFront domain names. It must also be the local council IP restriction's `public_host`, because the WAF blocks Route 53's health checkers on any other host. Terraform preconditions enforce both rules, and the `monitoring` module rejects a health check without the us-east-1 topic. Production passes its app host.
 
 ### Redis to Valkey transition
 

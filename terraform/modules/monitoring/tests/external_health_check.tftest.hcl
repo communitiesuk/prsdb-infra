@@ -45,7 +45,7 @@ run "external_health_check_configured" {
   command = plan
 
   variables {
-    create_us_east_1_alarm_topics = true
+    create_us_east_1_critical_alarm_topic = true
     external_health_check = {
       id = "abcdef12-3456-7890-abcd-ef1234567890"
     }
@@ -75,11 +75,11 @@ run "external_health_check_configured" {
   }
 }
 
-run "us_east_1_alarm_topics_without_health_check" {
+run "us_east_1_critical_alarm_topic_without_health_check" {
   command = plan
 
   variables {
-    create_us_east_1_alarm_topics = true
+    create_us_east_1_critical_alarm_topic = true
   }
 
   assert {
@@ -92,17 +92,7 @@ run "us_east_1_alarm_topics_without_health_check" {
   }
 
   assert {
-    condition = (aws_sns_topic.us_east_1_non_critical_alarm_sns_topic[0].name == "production-non-critical-alarm-sns-topic-us-east-1" &&
-      aws_sns_topic_subscription.us_east_1_non_critical_alarm_email_subscription[0].endpoint == "noncritical@example.com" &&
-      aws_sns_topic_subscription.us_east_1_non_critical_alarm_email_subscription[0].protocol == "email" &&
-      length(aws_sns_topic_policy.cloudwatch_to_us_east_1_non_critical_alarm_sns) == 1
-    )
-    error_message = "The us-east-1 non-critical topic must email the non-critical alarm address."
-  }
-
-  assert {
-    condition = (length(aws_sns_topic_subscription.us_east_1_critical_alarm_rootly_subscription) == 0 &&
-    length(aws_sns_topic_subscription.us_east_1_non_critical_alarm_rootly_subscription) == 0)
+    condition     = length(aws_sns_topic_subscription.us_east_1_critical_alarm_rootly_subscription) == 0
     error_message = "Only environments given a Rootly webhook URL subscribe Rootly."
   }
 
@@ -112,7 +102,7 @@ run "us_east_1_alarm_topics_without_health_check" {
   }
 }
 
-run "us_east_1_alarm_topics_not_enabled" {
+run "us_east_1_critical_alarm_topic_not_enabled" {
   command = plan
 
   assert {
@@ -120,17 +110,13 @@ run "us_east_1_alarm_topics_not_enabled" {
       length(aws_sns_topic.us_east_1_critical_alarm_sns_topic) == 0 &&
       length(aws_sns_topic_subscription.us_east_1_critical_alarm_email_subscription) == 0 &&
       length(aws_sns_topic_policy.cloudwatch_to_us_east_1_critical_alarm_sns) == 0 &&
-      length(aws_sns_topic.us_east_1_non_critical_alarm_sns_topic) == 0 &&
-      length(aws_sns_topic_subscription.us_east_1_non_critical_alarm_email_subscription) == 0 &&
-      length(aws_sns_topic_policy.cloudwatch_to_us_east_1_non_critical_alarm_sns) == 0 &&
-      length(aws_sns_topic_subscription.us_east_1_critical_alarm_rootly_subscription) == 0 &&
-      length(aws_sns_topic_subscription.us_east_1_non_critical_alarm_rootly_subscription) == 0
+      length(aws_sns_topic_subscription.us_east_1_critical_alarm_rootly_subscription) == 0
     )
-    error_message = "Environments without the us-east-1 alarm topics enabled must not create them or any us-east-1 alarms."
+    error_message = "Environments without the us-east-1 critical topic enabled must not create it or any us-east-1 alarms."
   }
 }
 
-run "external_health_check_requires_us_east_1_alarm_topics" {
+run "external_health_check_requires_us_east_1_critical_alarm_topic" {
   command = plan
 
   variables {
@@ -142,21 +128,17 @@ run "external_health_check_requires_us_east_1_alarm_topics" {
   expect_failures = [var.external_health_check]
 }
 
-run "rootly_subscribed_to_us_east_1_alarm_topics" {
+run "rootly_subscribed_to_the_us_east_1_critical_topic" {
   command = plan
 
   variables {
-    create_us_east_1_alarm_topics = true
-    rootly_webhook_url            = "https://webhooks.rootly.com/test"
+    create_us_east_1_critical_alarm_topic = true
+    rootly_webhook_url                    = "https://webhooks.rootly.com/test"
   }
 
   assert {
-    condition = alltrue([
-      for subscription in [
-        aws_sns_topic_subscription.us_east_1_critical_alarm_rootly_subscription[0],
-        aws_sns_topic_subscription.us_east_1_non_critical_alarm_rootly_subscription[0],
-      ] : subscription.protocol == "https" && subscription.endpoint == "https://webhooks.rootly.com/test"
-    ])
-    error_message = "Both us-east-1 alarm topics must send to Rootly over HTTPS."
+    condition = (aws_sns_topic_subscription.us_east_1_critical_alarm_rootly_subscription[0].protocol == "https" &&
+    aws_sns_topic_subscription.us_east_1_critical_alarm_rootly_subscription[0].endpoint == "https://webhooks.rootly.com/test")
+    error_message = "The us-east-1 critical alarm topic must send to Rootly over HTTPS."
   }
 }

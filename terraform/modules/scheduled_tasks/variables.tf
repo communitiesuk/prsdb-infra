@@ -39,9 +39,3 @@ variable "alarm_email_address" {
   description = "Email address to send alarms to"
   type        = string
 }
-variable "rootly_webhook_url" {
-  description = "Webhook URL of the Rootly CloudWatch alert source, or null to not send alarms to Rootly. Rootly sets each alert's urgency from its topic."
-  type        = string
-  default     = null
-  sensitive   = true
-}

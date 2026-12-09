@@ -327,7 +327,7 @@ module "monitoring" {
   backup_vault_kms_key_arns               = var.task_definition_created ? module.backup[0].backup_vault_kms_key_arns : []
   backup_role_arn                         = var.task_definition_created ? module.backup[0].backup_role_arn : ""
   backed_up_s3_bucket_names               = var.task_definition_created ? [module.file_upload[0].safe_bucket_name] : []
-  create_us_east_1_alarm_topics           = true
+  create_us_east_1_critical_alarm_topic   = true
   external_health_check                   = module.frontdoor.external_health_check
 }
 
@@ -350,5 +350,4 @@ module "scheduled_tasks" {
   task_role_arn           = module.ecr.webapp_ecs_task_role_arn
   task_execution_role_arn = module.ecr.ecs_task_execution_role_arn
   alarm_email_address     = var.non_critical_alarm_email_address
-  rootly_webhook_url      = var.rootly_webhook_url
 }

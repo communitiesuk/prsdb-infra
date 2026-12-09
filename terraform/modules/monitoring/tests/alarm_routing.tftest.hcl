@@ -212,13 +212,12 @@ run "rootly_not_subscribed_without_a_webhook_url" {
   command = plan
 
   assert {
-    condition = (length(aws_sns_topic_subscription.critical_alarm_rootly_subscription) == 0 &&
-    length(aws_sns_topic_subscription.non_critical_alarm_rootly_subscription) == 0)
+    condition     = length(aws_sns_topic_subscription.critical_alarm_rootly_subscription) == 0
     error_message = "Only environments given a Rootly webhook URL subscribe Rootly."
   }
 }
 
-run "rootly_subscribed_to_both_alarm_topics" {
+run "rootly_subscribed_to_the_critical_topic" {
   command = plan
 
   variables {
@@ -226,12 +225,8 @@ run "rootly_subscribed_to_both_alarm_topics" {
   }
 
   assert {
-    condition = alltrue([
-      for subscription in [
-        aws_sns_topic_subscription.critical_alarm_rootly_subscription[0],
-        aws_sns_topic_subscription.non_critical_alarm_rootly_subscription[0],
-      ] : subscription.protocol == "https" && subscription.endpoint == "https://webhooks.rootly.com/test"
-    ])
-    error_message = "Both alarm topics must send to Rootly over HTTPS."
+    condition = (aws_sns_topic_subscription.critical_alarm_rootly_subscription[0].protocol == "https" &&
+    aws_sns_topic_subscription.critical_alarm_rootly_subscription[0].endpoint == "https://webhooks.rootly.com/test")
+    error_message = "The critical alarm topic must send to Rootly over HTTPS."
   }
 }
