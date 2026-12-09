@@ -218,6 +218,8 @@ If there are problems, it may be necessary to make updates manually from the ter
 
 In production, `IP_RESTRICTIONS_ON` controls the global CloudFront IP restriction. When it is disabled, all hostnames except the public landlord hostname remain restricted to the same IPv4 allowlist. Detectify scanner IPs are allowed by an earlier WAF rule.
 
+Sentry's uptime monitoring IPs are included in the global IP allowlist in Integration, Test and Production (but not in the Production council allowlist), so Sentry uptime checks are not blocked. Sentry may change these IPs without notice: if uptime monitors start failing with blocked requests, compare the lists against https://sentry.io/api/0/uptime-ips/.
+
 ### Webapp service scaling
 
 Production and NFT webapp services use CPU target tracking. NFT's minimum, maximum and CPU target are configurable with `webapp_scaling_min_capacity`, `webapp_scaling_max_capacity` and `webapp_scaling_cpu_target`. Production's maximum of 15 is provisional: rerun the performance load test and review the result before applying to Production.
@@ -454,6 +456,72 @@ Uploading a test file such as the EICAR test file in a non-production environmen
 GuardDuty reports a recurring finding again every 6 hours by default, so its alarm fires again until the finding stops recurring or the platform team adds a suppression rule for it.
 Archiving a finding by hand doesn't stop these notifications.
 To investigate, find the event in the log group, then review the finding in the GuardDuty console in `eu-west-2`.
+
+## Production backup account
+
+The production backup account is a separate AWS account for cross-account copies of NFT and production backups.
+Access is deliberately limited to a few people and GitHub Actions has no access, so the Terraform in `terraform/production-backup` is planned and applied manually by someone with access.
+
+If you have access, add the account's profile to your `~/.aws/config` (see `setup/profile-template`):
+
+```shell
+[profile mhclg-prod-backup]
+sso_session = mhclg-sso
+sso_account_id = <prod backup account id>
+sso_role_name = developer_role
+region = eu-west-2
+```
+
+Start an `aws-vault exec mhclg-prod-backup` session, then run `terraform init`, `terraform plan` and `terraform apply` in `terraform/production-backup`.
+Its state backend is in `terraform/production-backup/backend` and was bootstrapped as described in [Bootstrapping the terraform backend](#bootstrapping-the-terraform-backend).
+
+Both folders set `allowed_account_ids` on the AWS provider, so Terraform stops with an error if it runs with credentials for any other account.
+
+### Break-glass user
+
+The `production-backup-break-glass` IAM user gives console access to the account when Entra ID, and so AWS SSO, is unavailable.
+Only use it in that situation, and tell the team when you do.
+Its password and MFA device are held outside the account by the few people with access.
+
+Terraform manages the user, its `production-backup-break-glass` group and their policies, but not the credentials, so no secrets are in the Terraform state.
+The group has the same permissions as `developer_role`: each apply copies the inline policy from the `developer_role` SSO permission set (read with the `awscc` provider) and attaches any managed policies it has, so the plan shows any change to them.
+Without MFA, the user can only set up its MFA device and change its password.
+
+Sign in at `https://<prod backup account id>.signin.aws.amazon.com/console` with the user name, password and MFA code.
+The account's password policy expires passwords after 90 days, so you may be asked to set a new one; store it with the MFA device afterwards.
+
+To use the CLI or Terraform, add these profiles to your `~/.aws/config`:
+
+```shell
+[profile mhclg-prod-backup-break-glass]
+region = eu-west-2
+
+[profile mhclg-prod-backup-break-glass-terraform]
+credential_process = aws configure export-credentials --profile mhclg-prod-backup-break-glass --format process
+region = eu-west-2
+```
+
+Run `aws login --profile mhclg-prod-backup-break-glass` (AWS CLI 2.32 or later) and sign in as the break-glass user in the browser.
+The CLI can then use the `mhclg-prod-backup-break-glass` profile directly.
+Terraform's AWS provider cannot read `aws login` sessions, so set `AWS_PROFILE` to `mhclg-prod-backup-break-glass-terraform` before running Terraform in `terraform/production-backup`.
+`aws-vault exec mhclg-prod-backup-break-glass-terraform` also works, but the credentials it passes to Terraform expire after at most 15 minutes, so use `AWS_PROFILE` for anything longer.
+
+#### Setting up the break-glass credentials
+
+`developer_role` cannot set a password or MFA device for a user, so the break-glass user sets up its own, using a temporary access key.
+Do not leave the access key, password or MFA seed in your shell history or on disk.
+
+1. Create a temporary access key: `aws-vault exec mhclg-prod-backup -- aws iam create-access-key --user-name production-backup-break-glass`.
+2. In a new shell, set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION=eu-west-2` to act as the break-glass user, then create and enable its MFA device:
+   ```shell
+   aws iam create-virtual-mfa-device --virtual-mfa-device-name production-backup-break-glass --bootstrap-method Base32StringSeed --outfile <seed file>
+   aws iam enable-mfa-device --user-name production-backup-break-glass --serial-number arn:aws:iam::<prod backup account id>:mfa/production-backup-break-glass --authentication-code1 <code> --authentication-code2 <next code>
+   ```
+   Store the seed from the seed file securely outside the account, add it to an authenticator, and delete the file.
+3. Start an MFA session with `aws sts get-session-token --serial-number arn:aws:iam::<prod backup account id>:mfa/production-backup-break-glass --token-code <code>`, set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN` from its output, then set a password that meets the account's password policy:
+   `aws iam create-login-profile --user-name production-backup-break-glass --password <password>`.
+4. Close that shell and delete the temporary key: `aws-vault exec mhclg-prod-backup -- aws iam delete-access-key --user-name production-backup-break-glass --access-key-id <access key id>`.
+5. Sign in to the console as the break-glass user to check the password and MFA work, then store the password with the MFA seed.
 
 ## Creating a new scheduled task
 
