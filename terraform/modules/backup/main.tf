@@ -14,8 +14,11 @@ data "aws_caller_identity" "current" {}
 
 data "aws_region" "current" {}
 
+data "aws_organizations_organization" "current" {
+  return_organization_only = true
+}
+
 locals {
-  organization_id          = "o-wnu6dbaor1"
   backup_service           = "backup.${data.aws_region.current.region}.amazonaws.com"
   backup_account_root_arns = var.cross_account_copy == null ? [] : ["arn:aws:iam::${var.cross_account_copy.backup_account_id}:root"]
 }
