@@ -15,7 +15,8 @@ permissions:
 env:
   TF_VAR_critical_alarm_email_address: ${{ secrets.CRITICAL_ALARMS_EMAIL }}
   TF_VAR_non_critical_alarm_email_address: ${{ secrets.NON_CRITICAL_ALARMS_EMAIL }}
-  TF_VAR_rootly_webhook_url: ${{ secrets.ROOTLY_WEBHOOK_URL }}
+  # Pull request plans can't use the production environment's secrets, so they plan with a placeholder
+  TF_VAR_rootly_webhook_url: ${{ secrets.ROOTLY_WEBHOOK_URL || 'https://example.invalid/rootly-placeholder' }}
 
 jobs:
   validate-target-environment:
