@@ -242,6 +242,11 @@ jobs:
           terraform -chdir=terraform/modules/monitoring init -backend=false
           terraform -chdir=terraform/modules/monitoring test
 
+      - name: Test backup account alarm routing
+        run: |
+          terraform -chdir=terraform/modules/backup_account_monitoring init -backend=false
+          terraform -chdir=terraform/modules/backup_account_monitoring test
+
       - name: Test scaling configuration
         run: |
           terraform -chdir=terraform/nft init -backend=false
