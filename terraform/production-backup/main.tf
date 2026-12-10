@@ -34,3 +34,19 @@ module "break_glass_user" {
   source           = "../modules/break_glass_user"
   environment_name = "production-backup"
 }
+
+module "nft_backup_vault" {
+  source             = "../modules/backup_account_vault"
+  environment_name   = "nft"
+  source_account_id  = "448120078528"
+  min_retention_days = 7
+  max_retention_days = 35
+}
+
+module "production_backup_vault" {
+  source             = "../modules/backup_account_vault"
+  environment_name   = "production"
+  source_account_id  = "879161327637"
+  min_retention_days = 90
+  max_retention_days = 365
+}
