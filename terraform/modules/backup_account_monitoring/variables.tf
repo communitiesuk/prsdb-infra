@@ -8,18 +8,23 @@ variable "environment_name" {
 }
 
 variable "critical_alarm_email_address" {
-  description = "Email address to receive critical CloudWatch alarm notifications"
+  description = "Email address to receive critical CloudWatch alarm notifications, or null to not email them"
   type        = string
+  default     = null
+  sensitive   = true
 }
 
 variable "non_critical_alarm_email_address" {
-  description = "Email address to receive non-critical CloudWatch alarm notifications"
+  description = "Email address to receive non-critical CloudWatch alarm notifications, or null to not email them"
   type        = string
+  default     = null
+  sensitive   = true
 }
 
 variable "rootly_webhook_url" {
-  description = "Webhook URL of the Rootly CloudWatch alert source that pages on-call"
+  description = "Webhook URL of the Rootly CloudWatch alert source that pages on-call, or null to not send critical alarms to Rootly"
   type        = string
+  default     = null
   sensitive   = true
 }
 

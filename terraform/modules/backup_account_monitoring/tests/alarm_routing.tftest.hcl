@@ -114,9 +114,83 @@ run "rootly_subscribed_to_the_critical_topic" {
   command = plan
 
   assert {
-    condition = (aws_sns_topic_subscription.critical_alarm_rootly_subscription.protocol == "https" &&
-      aws_sns_topic_subscription.critical_alarm_rootly_subscription.endpoint == "https://webhooks.rootly.com/test" &&
-    aws_sns_topic_subscription.critical_alarm_rootly_subscription.endpoint_auto_confirms)
+    condition = (aws_sns_topic_subscription.critical_alarm_rootly_subscription[0].protocol == "https" &&
+      aws_sns_topic_subscription.critical_alarm_rootly_subscription[0].endpoint == "https://webhooks.rootly.com/test" &&
+    aws_sns_topic_subscription.critical_alarm_rootly_subscription[0].endpoint_auto_confirms)
     error_message = "The critical alarm topic must send to Rootly over HTTPS."
+  }
+}
+
+run "emails_subscribed_to_their_topics" {
+  command = plan
+
+  assert {
+    condition = (aws_sns_topic_subscription.critical_alarm_email_subscription[0].protocol == "email" &&
+      aws_sns_topic_subscription.critical_alarm_email_subscription[0].endpoint == "critical@example.com" &&
+      aws_sns_topic_subscription.non_critical_alarm_email_subscription[0].protocol == "email" &&
+    aws_sns_topic_subscription.non_critical_alarm_email_subscription[0].endpoint == "noncritical@example.com")
+    error_message = "Each alarm topic must email its own address."
+  }
+}
+
+run "alarms_without_notification_targets" {
+  command = apply
+
+  # Overrides the TF_VAR_ values set for the whole CI workflow
+  variables {
+    critical_alarm_email_address     = null
+    non_critical_alarm_email_address = null
+    rootly_webhook_url               = null
+  }
+
+  assert {
+    condition = (length(aws_sns_topic_subscription.critical_alarm_email_subscription) == 0 &&
+      length(aws_sns_topic_subscription.non_critical_alarm_email_subscription) == 0 &&
+    length(aws_sns_topic_subscription.critical_alarm_rootly_subscription) == 0)
+    error_message = "Without email addresses or a Rootly webhook URL, nothing must subscribe to the alarm topics."
+  }
+
+  assert {
+    condition = alltrue([
+      for alarm in [
+        aws_cloudwatch_metric_alarm.break_glass_user_activity,
+        aws_cloudwatch_metric_alarm.root_account_usage,
+        aws_cloudwatch_metric_alarm.assume_role_with_saml,
+        aws_cloudwatch_metric_alarm.backups_at_risk,
+        aws_cloudwatch_metric_alarm.copy_job_failure,
+      ] : length(alarm.alarm_actions) > 0 && alarm.ok_actions == alarm.alarm_actions
+    ])
+    error_message = "Alarms must still send to their topics, so they notify as soon as a subscription is added."
+  }
+}
+
+run "each_subscription_depends_only_on_its_own_value" {
+  command = plan
+
+  variables {
+    critical_alarm_email_address = null
+  }
+
+  assert {
+    condition = (length(aws_sns_topic_subscription.critical_alarm_email_subscription) == 0 &&
+      length(aws_sns_topic_subscription.non_critical_alarm_email_subscription) == 1 &&
+    length(aws_sns_topic_subscription.critical_alarm_rootly_subscription) == 1)
+    error_message = "Leaving out one value must only leave out its own subscription."
+  }
+}
+
+run "critical_email_without_rootly" {
+  command = plan
+
+  variables {
+    non_critical_alarm_email_address = null
+    rootly_webhook_url               = null
+  }
+
+  assert {
+    condition = (length(aws_sns_topic_subscription.critical_alarm_email_subscription) == 1 &&
+      length(aws_sns_topic_subscription.non_critical_alarm_email_subscription) == 0 &&
+    length(aws_sns_topic_subscription.critical_alarm_rootly_subscription) == 0)
+    error_message = "The critical email subscription must not depend on the Rootly webhook URL or the non-critical address."
   }
 }
