@@ -26,7 +26,7 @@ module "task" {
     { name = "ID_TOKEN_SIGNING_ALGORITHM", value = "ES256" },
     { name = "IDENTITY_VERIFICATION_SUPPORTED", value = "true" },
     { name = "CLIENT_LOCS", value = "P0,P2" },
-    { name = "SCOPES", value = "openid" },
+    { name = "SCOPES", value = "openid,email" },
     { name = "CLAIMS", value = "https://vocab.account.gov.uk/v1/coreIdentityJWT,https://vocab.account.gov.uk/v1/address,https://vocab.account.gov.uk/v1/returnCode" },
     { name = "REDIRECT_URLS", value = "https://nft.register-home-to-rent.test.communities.gov.uk/login/oauth2/code/one-login" },
     { name = "POST_LOGOUT_REDIRECT_URLS", value = "https://nft.register-home-to-rent.test.communities.gov.uk/signout" },

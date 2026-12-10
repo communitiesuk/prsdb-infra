@@ -11,7 +11,7 @@ resource "aws_backup_vault" "main" {
 
 resource "aws_backup_vault_policy" "main" {
   backup_vault_name = aws_backup_vault.main.name
-  policy            = data.aws_iam_policy_document.backup_vault.json
+  policy            = data.aws_iam_policy_document.backup_vault_main.json
 }
 
 resource "aws_backup_vault" "eu_west_1" {
@@ -50,5 +50,32 @@ data "aws_iam_policy_document" "backup_vault" {
     ]
 
     resources = ["*"]
+  }
+}
+
+data "aws_iam_policy_document" "backup_vault_main" {
+  source_policy_documents = [data.aws_iam_policy_document.backup_vault.json]
+
+  dynamic "statement" {
+    for_each = local.backup_account_root_arns
+
+    content {
+      sid = "AllowCopiesFromBackupAccount"
+
+      principals {
+        type        = "AWS"
+        identifiers = [statement.value]
+      }
+
+      actions = ["backup:CopyIntoBackupVault"]
+
+      resources = ["*"]
+
+      condition {
+        test     = "StringEquals"
+        variable = "aws:PrincipalOrgID"
+        values   = [local.organization_id]
+      }
+    }
   }
 }

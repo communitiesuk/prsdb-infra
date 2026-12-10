@@ -37,6 +37,15 @@ variable "database_identifier" {
   type        = string
 }
 
+variable "database_estimated_max_connections" {
+  description = "Estimated max_connections of RDS instance, used only to set connection alarm thresholds"
+  type        = number
+  validation {
+    condition     = var.database_estimated_max_connections > 0
+    error_message = "Database max_connections must be positive."
+  }
+}
+
 variable "database_allocated_storage" {
   description = "Allocated storage of RDS instance to create alarms for"
   type        = number
@@ -80,6 +89,11 @@ variable "elasticache_serverless_alarm_thresholds" {
   }
 }
 
+variable "cloudfront_distribution_id" {
+  description = "ID of the webapp CloudFront distribution for the system health dashboard"
+  type        = string
+}
+
 variable "alb_name" {
   description = "Name of ALB to create alarms for"
   type        = string
@@ -105,6 +119,12 @@ variable "enable_kms_cloudtrail_events" {
   description = "Whether to log KMS  events to CloudTrail"
   default     = true
 }
+variable "webapp_scaling_cpu_target" {
+  description = "CPU utilisation percentage targeted by webapp autoscaling, or null when disabled"
+  type        = number
+  default     = null
+}
+
 variable "webapp_scaling_max_capacity" {
   description = "Maximum webapp task count for scaling alarms, or null when autoscaling is disabled"
   type        = number
@@ -129,4 +149,30 @@ variable "backup_role_arn" {
 variable "backed_up_s3_bucket_names" {
   description = "Names of the S3 buckets backed up by AWS Backup, to alarm when their notification settings change"
   type        = list(string)
+}
+
+variable "create_us_east_1_critical_alarm_topic" {
+  description = "Whether to create a critical alarm SNS topic in us-east-1, needed by alarms on metrics only published there, such as Route 53 health checks"
+  type        = bool
+  default     = false
+}
+
+variable "external_health_check" {
+  description = "Route 53 health check on the public URL to alarm on from us-east-1, or null to skip the external health check alarm"
+  type = object({
+    id = string
+  })
+  default = null
+
+  validation {
+    condition     = var.external_health_check == null || var.create_us_east_1_critical_alarm_topic
+    error_message = "The external health check alarm needs the us-east-1 critical alarm topic, so create_us_east_1_critical_alarm_topic must be true."
+  }
+}
+
+variable "rootly_webhook_url" {
+  description = "Webhook URL of the Rootly CloudWatch alert source, or null to not send critical alarms to Rootly"
+  type        = string
+  default     = null
+  sensitive   = true
 }

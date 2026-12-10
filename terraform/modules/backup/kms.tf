@@ -33,6 +33,84 @@ data "aws_iam_policy_document" "kms_backup_vault" {
 
     resources = [aws_kms_key.backup_vault.arn]
   }
+
+  dynamic "statement" {
+    for_each = local.backup_account_root_arns
+
+    content {
+      sid = "DescribeKeyFromBackupAccount"
+
+      principals {
+        type        = "AWS"
+        identifiers = [statement.value]
+      }
+
+      actions = ["kms:DescribeKey"]
+
+      resources = [aws_kms_key.backup_vault.arn]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = local.backup_account_root_arns
+
+    content {
+      sid = "UseKeyFromBackupAccountThroughBackup"
+
+      principals {
+        type        = "AWS"
+        identifiers = [statement.value]
+      }
+
+      actions = [
+        "kms:Encrypt",
+        "kms:Decrypt",
+        "kms:ReEncrypt*",
+        "kms:GenerateDataKey*",
+      ]
+
+      resources = [aws_kms_key.backup_vault.arn]
+
+      condition {
+        test     = "StringEquals"
+        variable = "kms:ViaService"
+        values   = [local.backup_service]
+      }
+    }
+  }
+
+  dynamic "statement" {
+    for_each = local.backup_account_root_arns
+
+    content {
+      sid = "GrantKeyFromBackupAccountToAwsResources"
+
+      principals {
+        type        = "AWS"
+        identifiers = [statement.value]
+      }
+
+      actions = [
+        "kms:CreateGrant",
+        "kms:ListGrants",
+        "kms:RevokeGrant",
+      ]
+
+      resources = [aws_kms_key.backup_vault.arn]
+
+      condition {
+        test     = "Bool"
+        variable = "kms:GrantIsForAWSResource"
+        values   = ["true"]
+      }
+
+      condition {
+        test     = "StringEquals"
+        variable = "kms:ViaService"
+        values   = [local.backup_service]
+      }
+    }
+  }
 }
 
 resource "aws_kms_key" "backup_vault_eu_west_1" {
