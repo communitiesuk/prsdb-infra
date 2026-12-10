@@ -1,0 +1,12 @@
+test "$NFT_DUMP_KEY" = spike-seeds/pdjb-554/37b60e306bccde27351d4c99212d96b055be8464b9f51a36b5be790bdf4e3981/seed-data.dump || fail
+test "$NFT_DUMP_VERSION" = '${dump_version}' || fail
+test "$NFT_DUMP_BYTES" = 1640422975 || fail
+test "$NFT_DUMP_SHA256" = 37b60e306bccde27351d4c99212d96b055be8464b9f51a36b5be790bdf4e3981 || fail
+test "$NFT_RESTORE_TASK_FAMILY" = prsdb-nft-vpc-restore-spike-15m || fail
+test "$NFT_CERTIFICATE_KEY" = seeding/certificate_template.png || fail
+test "$NFT_CERTIFICATE_VERSION" = Slbxit8aPt6zL27XiKXCsUQGWx.vRNnO || fail
+test "$NFT_CERTIFICATE_DUMP_VERSION" = "$NFT_DUMP_VERSION" || fail
+test "$NFT_CERTIFICATE_DUMP_BYTES" = "$NFT_DUMP_BYTES" || fail
+test "$NFT_CERTIFICATE_DUMP_SHA256" = "$NFT_DUMP_SHA256" || fail
+# The earliest synthetic renewal is 11 December; refuse a stale archive.
+test "$(date -u '+%Y-%m-%d')" = 2026-12-10 || fail
