@@ -202,6 +202,16 @@ resource "aws_ssm_parameter" "gov_uk_pay_manual_intervention_email_address" {
   }
 }
 
+resource "aws_ssm_parameter" "gds_start_page_url" {
+  name  = "${var.environment_name}-prsdb-gds-start-page-url"
+  type  = "String"
+  value = "default_to_be_set_manually" # To be set manually on AWS
+
+  lifecycle {
+    ignore_changes = [value]
+  }
+}
+
 resource "aws_ssm_parameter" "notify_allowlist_fallback_email_address" {
   count = var.environment_name == "production" ? 0 : 1
 
