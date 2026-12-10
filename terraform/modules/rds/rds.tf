@@ -9,7 +9,7 @@ resource "aws_db_instance" "main" {
   delete_automated_backups        = false
   deletion_protection             = true # needs to be set to false and applied if you need to delete the DB
   engine                          = "postgres"
-  engine_version                  = "16.8"
+  engine_version                  = "16.13"
   final_snapshot_identifier       = "${var.environment_name}-database-final-snapshot"
   instance_class                  = var.instance_class
   max_allocated_storage           = var.max_allocated_storage
@@ -19,6 +19,7 @@ resource "aws_db_instance" "main" {
   port                            = var.database_port
   publicly_accessible             = false
   storage_encrypted               = true
+  kms_key_id                      = one(aws_kms_key.database[*].arn)
   storage_type                    = "gp3"
   username                        = "postgres"
   enabled_cloudwatch_logs_exports = ["postgresql", "upgrade"]

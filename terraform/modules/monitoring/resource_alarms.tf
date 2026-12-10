@@ -17,6 +17,7 @@ resource "aws_cloudwatch_metric_alarm" "webapp_at_max_capacity" {
   }
 
   alarm_actions = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
+  ok_actions    = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
 }
 
 resource "aws_cloudwatch_metric_alarm" "webapp_running_below_minimum" {
@@ -37,7 +38,8 @@ resource "aws_cloudwatch_metric_alarm" "webapp_running_below_minimum" {
     ServiceName = var.ecs_service_name
   }
 
-  alarm_actions = [aws_sns_topic.critical_alarm_sns_topic.arn]
+  alarm_actions = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
+  ok_actions    = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
 }
 
 resource "aws_cloudwatch_metric_alarm" "ecs_cpu_usage" {
@@ -57,6 +59,9 @@ resource "aws_cloudwatch_metric_alarm" "ecs_cpu_usage" {
   }
 
   alarm_actions = [
+    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+  ]
+  ok_actions = [
     aws_sns_topic.non_critical_alarm_sns_topic.arn,
   ]
 }
@@ -80,6 +85,9 @@ resource "aws_cloudwatch_metric_alarm" "ecs_memory_usage" {
   alarm_actions = [
     aws_sns_topic.non_critical_alarm_sns_topic.arn,
   ]
+  ok_actions = [
+    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "ecs_task_start_failure" {
@@ -97,15 +105,19 @@ resource "aws_cloudwatch_metric_alarm" "ecs_task_start_failure" {
   alarm_actions = [
     aws_sns_topic.non_critical_alarm_sns_topic.arn,
   ]
+  ok_actions = [
+    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "rds_cpu_usage" {
   alarm_name          = "${var.database_identifier}-cpu-usage"
-  alarm_description   = "RDS Database CPU utilization has been >90% for over a minute"
+  alarm_description   = "RDS Database CPU utilization has been >90% for 15 minutes"
   comparison_operator = "GreaterThanThreshold"
   metric_name         = "CPUUtilization"
   namespace           = "AWS/RDS"
-  evaluation_periods  = 1
+  evaluation_periods  = 15
+  datapoints_to_alarm = 15
   period              = 60
   threshold           = 90
   statistic           = "Average"
@@ -115,19 +127,22 @@ resource "aws_cloudwatch_metric_alarm" "rds_cpu_usage" {
   }
 
   alarm_actions = [
-    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
+  ok_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "rds_storage" {
   alarm_name          = "${var.database_identifier}-storage"
-  alarm_description   = "RDS Database free storage has been below 10% of the initial allocation for over a minute"
+  alarm_description   = "RDS Database free storage has been below 5 GiB for 5 minutes${local.database_storage_autoscaling_enabled ? ", so storage autoscaling is not keeping up" : ""}"
   comparison_operator = "LessThanThreshold"
   metric_name         = "FreeStorageSpace"
   namespace           = "AWS/RDS"
-  evaluation_periods  = 1
+  evaluation_periods  = 5
   period              = 60
-  threshold           = var.database_allocated_storage * 0.1 * 1024 * 1024 * 1024
+  threshold           = 5 * 1024 * 1024 * 1024
   statistic           = "Minimum"
 
   dimensions = {
@@ -135,7 +150,33 @@ resource "aws_cloudwatch_metric_alarm" "rds_storage" {
   }
 
   alarm_actions = [
-    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
+  ok_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
+}
+
+resource "aws_cloudwatch_metric_alarm" "rds_connections" {
+  alarm_name          = "${var.database_identifier}-connections"
+  alarm_description   = "RDS Database connections have been >80% of max_connections (${var.database_estimated_max_connections}) for 5 minutes"
+  comparison_operator = "GreaterThanThreshold"
+  metric_name         = "DatabaseConnections"
+  namespace           = "AWS/RDS"
+  evaluation_periods  = 5
+  period              = 60
+  threshold           = floor(var.database_estimated_max_connections * 0.8)
+  statistic           = "Average"
+
+  dimensions = {
+    DBInstanceIdentifier = var.database_identifier
+  }
+
+  alarm_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
+  ok_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
 }
 
@@ -159,6 +200,9 @@ resource "aws_cloudwatch_metric_alarm" "elasticache_cpu_usage" {
   alarm_actions = [
     aws_sns_topic.non_critical_alarm_sns_topic.arn,
   ]
+  ok_actions = [
+    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "elasticache_memory_usage" {
@@ -179,6 +223,9 @@ resource "aws_cloudwatch_metric_alarm" "elasticache_memory_usage" {
   }
 
   alarm_actions = [
+    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+  ]
+  ok_actions = [
     aws_sns_topic.non_critical_alarm_sns_topic.arn,
   ]
 }
@@ -204,6 +251,9 @@ resource "aws_cloudwatch_metric_alarm" "elasticache_throttled_commands" {
   alarm_actions = [
     aws_sns_topic.non_critical_alarm_sns_topic.arn,
   ]
+  ok_actions = [
+    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "elasticache_cache_bytes" {
@@ -221,6 +271,7 @@ resource "aws_cloudwatch_metric_alarm" "elasticache_cache_bytes" {
   treat_missing_data  = "notBreaching"
   dimensions          = { clusterId = each.value }
   alarm_actions       = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
+  ok_actions          = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
 }
 
 resource "aws_cloudwatch_metric_alarm" "elasticache_ecpu" {
@@ -238,48 +289,114 @@ resource "aws_cloudwatch_metric_alarm" "elasticache_ecpu" {
   treat_missing_data  = "notBreaching"
   dimensions          = { clusterId = each.value }
   alarm_actions       = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
+  ok_actions          = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
 }
 
-resource "aws_cloudwatch_metric_alarm" "alb_5xx_errors" {
-  alarm_name          = "${var.alb_name}-5xx-errors"
-  alarm_description   = "There have been >100 5xx responses at the ALB in a minute"
-  comparison_operator = "GreaterThanThreshold"
-  metric_name         = "HTTPCode_Target_5XX_Count"
-  namespace           = "AWS/ApplicationELB"
-  evaluation_periods  = 1
-  period              = 60
-  threshold           = 100
-  statistic           = "Sum"
+locals {
+  alb_error_rate_alarm_sources = {
+    target = {
+      metric_prefix = "HTTPCode_Target"
+      description   = "from the target"
+    }
+    elb = {
+      metric_prefix = "HTTPCode_ELB"
+      description   = "generated by the ALB"
+    }
+  }
+
+  alb_error_rate_alarm_types = {
+    "5xx" = {
+      min_errors_per_minute = 10
+      threshold             = 0.1
+      sns_topic_arn         = aws_sns_topic.critical_alarm_sns_topic.arn
+    }
+    "4xx" = {
+      min_errors_per_minute = 25
+      threshold             = 0.2
+      sns_topic_arn         = aws_sns_topic.non_critical_alarm_sns_topic.arn
+    }
+  }
+
+  alb_error_rate_alarms = merge([
+    for type, type_config in local.alb_error_rate_alarm_types : {
+      for source, source_config in local.alb_error_rate_alarm_sources :
+      "${type}-${source}" => merge(type_config, source_config, { type = type, source = source })
+    }
+  ]...)
+
+  alb_error_rate_alarm_minutes = 5
+}
+
+resource "aws_cloudwatch_metric_alarm" "alb_error_rate" {
+  for_each = local.alb_error_rate_alarms
+
+  alarm_name          = "${var.alb_name}-${each.value.type}-error-rate-${each.value.source}"
+  alarm_description   = "At least ${each.value.min_errors_per_minute} ${each.value.type} responses ${each.value.description}, making up at least ${format("%.0f%%", each.value.threshold * 100)} of ALB requests, in each of the last ${local.alb_error_rate_alarm_minutes} minutes"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = local.alb_error_rate_alarm_minutes
+  datapoints_to_alarm = local.alb_error_rate_alarm_minutes
+  threshold           = each.value.threshold
   treat_missing_data  = "notBreaching"
 
-  dimensions = {
-    LoadBalancer = var.alb_arn_suffix
+  metric_query {
+    id          = "error_rate"
+    expression  = "IF(errors_filled >= ${each.value.min_errors_per_minute}, errors_filled / requests, 0)"
+    label       = "${each.value.type} error rate"
+    return_data = true
+  }
+
+  metric_query {
+    id         = "errors_filled"
+    expression = "FILL(errors, 0)"
+    label      = "${each.value.type} errors (missing filled with 0)"
+  }
+
+  metric_query {
+    id = "errors"
+
+    metric {
+      metric_name = "${each.value.metric_prefix}_${upper(each.value.type)}_Count"
+      namespace   = "AWS/ApplicationELB"
+      period      = 60
+      stat        = "Sum"
+
+      dimensions = {
+        LoadBalancer = var.alb_arn_suffix
+      }
+    }
+  }
+
+  metric_query {
+    id = "requests"
+
+    metric {
+      metric_name = "RequestCount"
+      namespace   = "AWS/ApplicationELB"
+      period      = 60
+      stat        = "Sum"
+
+      dimensions = {
+        LoadBalancer = var.alb_arn_suffix
+      }
+    }
   }
 
   alarm_actions = [
-    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+    each.value.sns_topic_arn,
+  ]
+  ok_actions = [
+    each.value.sns_topic_arn,
   ]
 }
 
-resource "aws_cloudwatch_metric_alarm" "alb_4xx_errors" {
-  alarm_name          = "${var.alb_name}-4xx-errors"
-  alarm_description   = "There have been >500 4xx responses at the ALB in 5 minutes"
-  comparison_operator = "GreaterThanThreshold"
-  metric_name         = "HTTPCode_Target_4XX_Count"
-  namespace           = "AWS/ApplicationELB"
-  evaluation_periods  = 1
-  period              = 300
-  threshold           = 500
-  statistic           = "Sum"
-  treat_missing_data  = "notBreaching"
+moved {
+  from = aws_cloudwatch_metric_alarm.alb_5xx_errors
+  to   = aws_cloudwatch_metric_alarm.alb_error_rate["5xx-target"]
+}
 
-  dimensions = {
-    LoadBalancer = var.alb_arn_suffix
-  }
-
-  alarm_actions = [
-    aws_sns_topic.non_critical_alarm_sns_topic.arn,
-  ]
+moved {
+  from = aws_cloudwatch_metric_alarm.alb_4xx_errors["non-critical"]
+  to   = aws_cloudwatch_metric_alarm.alb_error_rate["4xx-target"]
 }
 
 resource "aws_cloudwatch_metric_alarm" "alb_no_healthy_hosts" {
@@ -301,6 +418,9 @@ resource "aws_cloudwatch_metric_alarm" "alb_no_healthy_hosts" {
   alarm_actions = [
     aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
+  ok_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "ecs_task_failed_elb_health_checks" {
@@ -317,6 +437,9 @@ resource "aws_cloudwatch_metric_alarm" "ecs_task_failed_elb_health_checks" {
   treat_missing_data  = "notBreaching"
 
   alarm_actions = [
-    aws_sns_topic.critical_alarm_sns_topic.arn,
+    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+  ]
+  ok_actions = [
+    aws_sns_topic.non_critical_alarm_sns_topic.arn,
   ]
 }

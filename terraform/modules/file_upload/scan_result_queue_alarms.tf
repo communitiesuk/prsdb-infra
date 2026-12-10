@@ -1,6 +1,5 @@
 locals {
   non_critical_alarm_actions = var.non_critical_alarm_sns_topic_arn == null ? [] : [var.non_critical_alarm_sns_topic_arn]
-  critical_alarm_actions     = var.critical_alarm_sns_topic_arn == null ? [] : [var.critical_alarm_sns_topic_arn]
   async_worker_log_group     = "${var.environment_name}-prsdb-async-worker"
 }
 
@@ -48,8 +47,8 @@ resource "aws_cloudwatch_metric_alarm" "scan_result_dead_letter_queue_many_failu
     For other messages, search the ${local.async_worker_log_group} log group for "Error processing message" to find the cause.
     Fix the cause, then redrive ${aws_sqs_queue.scan_result_dead_letter_queue.name} back to ${aws_sqs_queue.scan_result_queue.name}.
   EOT
-  alarm_actions     = local.critical_alarm_actions
-  ok_actions        = local.critical_alarm_actions
+  alarm_actions     = local.non_critical_alarm_actions
+  ok_actions        = local.non_critical_alarm_actions
 }
 
 resource "aws_cloudwatch_metric_alarm" "scan_result_queue_oldest_message_age" {
@@ -71,6 +70,6 @@ resource "aws_cloudwatch_metric_alarm" "scan_result_queue_oldest_message_age" {
     The async worker may be stopped or failing (its logs are in the ${local.async_worker_log_group} log group);
     messages are deleted after 4 days without reaching the dead letter queue.
   EOT
-  alarm_actions     = local.critical_alarm_actions
-  ok_actions        = local.critical_alarm_actions
+  alarm_actions     = local.non_critical_alarm_actions
+  ok_actions        = local.non_critical_alarm_actions
 }

@@ -46,6 +46,11 @@ locals {
   cloudwatch_log_expiration_days = <log retention period>
   database_allocated_storage     = <storage amount>
 
+  # Default max_connections for the instance class, found by running SHOW max_connections on the database
+  # (see "Connecting to the database" in the ReadMe). Only used for alarm thresholds; this doesn't set max_connections
+  # on the database. If the max connections alarm triggers, worth double checking that this value is still close to reality.
+  database_estimated_max_connections = <max connections>
+
   scheduled_tasks = jsondecode(file("${path.module}/scheduled_tasks.json"))
 }
 
@@ -179,12 +184,14 @@ module "database" {
   allocated_storage                       = local.database_allocated_storage
   backup_retention_period                 = <backup retention period>
   db_subnet_group_name                    = module.networking.db_subnet_group_name
-  instance_class                          = "<instance class>"
+  instance_class                          = "<instance class>" # If you change this, update local.database_estimated_max_connections
   multi_az                                = local.multi_az
   vpc_id                                  = module.networking.vpc.id
   webapp_task_execution_role_name         = module.ecr.webapp_ecs_task_role_name
   bastion_group_id                        = module.bastion.security_group_id
   cross_region_backup_replication_enabled = <true or false>
+  customer_managed_kms_key_enabled        = true
+  cross_account_backup_account_id         = <null, or "<backup account id>" to let its AWS Backup copy the database's snapshots>
 }
 
 module "redis" {
@@ -228,7 +235,6 @@ module "file_upload" {
   webapp_task_execution_role_name = module.ecr.webapp_ecs_task_role_name
   async_worker_ecs_task_role_name  = module.ecr.async_worker_ecs_task_role_name
   non_critical_alarm_sns_topic_arn = one(module.monitoring[*].non_critical_alarm_sns_topic_arn)
-  critical_alarm_sns_topic_arn     = one(module.monitoring[*].critical_alarm_sns_topic_arn)
 }
 
 module "backup" {
@@ -245,6 +251,8 @@ module "backup" {
   point_in_time_recovery_enabled   = <true or false>
   cross_region_copy_enabled        = <true or false>
   non_critical_alarm_sns_topic_arn = var.task_definition_created ? module.monitoring[0].non_critical_alarm_sns_topic_arn : null
+  cross_account_copy               = <null, or { backup_account_id = "<backup account id>", retention_days = <copy retention period> }>
+  database_arns                    = <[], or [module.database.database_arn] to copy daily database snapshots to the backup account>
 }
 
 module "monitoring" {
@@ -269,6 +277,7 @@ module "monitoring" {
   elasticache_cluster_ids        = toset(module.redis.redis_cluster_ids)
   database_allocated_storage     = local.database_allocated_storage
   database_identifier            = module.database.database_identifier
+  database_estimated_max_connections = local.database_estimated_max_connections
   backup_replication_kms_key_arn = module.database.backup_replication_kms_key_arn
   webapp_ecs_task_role_name      = module.ecr.webapp_ecs_task_role_name
   backup_vault_kms_key_arns      = var.task_definition_created ? module.backup[0].backup_vault_kms_key_arns : []
@@ -283,7 +292,6 @@ module "email_queue" {
   webapp_ecs_task_role_name        = module.ecr.webapp_ecs_task_role_name
   async_worker_ecs_task_role_name  = module.ecr.async_worker_ecs_task_role_name
   non_critical_alarm_sns_topic_arn = one(module.monitoring[*].non_critical_alarm_sns_topic_arn)
-  critical_alarm_sns_topic_arn     = one(module.monitoring[*].critical_alarm_sns_topic_arn)
 }
 
 module "scheduled_tasks" {
