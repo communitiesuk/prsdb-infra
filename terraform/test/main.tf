@@ -46,6 +46,11 @@ locals {
   cloudwatch_log_expiration_days = 60
   database_allocated_storage     = 50
 
+  # Default max_connections for the instance class, found by running SHOW max_connections on the database
+  # (see "Connecting to the database" in the ReadMe). Only used for alarm thresholds; this doesn't set max_connections
+  # on the database. If the max connections alarm triggers, worth double checking that this value is still close to reality.
+  database_estimated_max_connections = 190
+
   scheduled_tasks = jsondecode(file("${path.module}/scheduled_tasks.json"))
 }
 
@@ -91,6 +96,21 @@ module "frontdoor" {
     "172.166.224.214/32",
     # MHCLG
     "4.158.35.41/32",
+    # XBP
+    "81.128.224.18/32",
+    # Sentry uptime monitoring (https://sentry.io/api/0/uptime-ips/)
+    "34.123.33.225/32",
+    "34.41.121.171/32",
+    "34.169.179.115/32",
+    "35.237.134.233/32",
+    "34.85.249.57/32",
+    "34.159.197.47/32",
+    "35.242.231.10/32",
+    "34.107.93.3/32",
+    "35.204.169.245/32",
+    "35.230.15.29/32",
+    "35.196.182.243/32",
+    "35.245.72.176/32",
   ]
   detectify_ips = [
     "52.17.9.21/32",
@@ -198,12 +218,14 @@ module "database" {
   allocated_storage                       = local.database_allocated_storage
   backup_retention_period                 = 7
   db_subnet_group_name                    = module.networking.db_subnet_group_name
-  instance_class                          = "db.t4g.small"
+  instance_class                          = "db.t4g.small" # If you change this, update local.database_estimated_max_connections
   multi_az                                = local.multi_az
   vpc_id                                  = module.networking.vpc.id
   webapp_task_execution_role_name         = module.ecr.webapp_ecs_task_role_name
   bastion_group_id                        = module.bastion.security_group_id
   cross_region_backup_replication_enabled = true
+  customer_managed_kms_key_enabled        = false
+  cross_account_backup_account_id         = null
 }
 
 module "redis" {
@@ -215,6 +237,7 @@ module "redis" {
   redis_password                 = module.secrets.redis_password.result
   redis_port                     = local.redis_port
   redis_subnet_group_name        = module.networking.redis_subnet_group_name
+  redis_subnet_ids               = module.networking.isolated_subnets[*].id
   snapshot_retention_limit       = 7
   vpc_id                         = module.networking.vpc.id
   cloudwatch_log_expiration_days = local.cloudwatch_log_expiration_days
@@ -229,7 +252,8 @@ module "ecs_service" {
   async_worker_task_desired_count = 1
   application_port                = local.application_port
   database_port                   = local.database_port
-  redis_port                      = local.redis_port
+  redis_port                      = module.redis.redis_port
+  valkey_port                     = module.redis.valkey_reader_port
   lb_target_group_arn             = module.frontdoor.load_balancer.target_group_arn
   lb_security_group_id            = module.frontdoor.load_balancer.security_group_id
   db_security_group_id            = module.database.rds_security_group_id
@@ -244,17 +268,23 @@ module "file_upload" {
   webapp_task_execution_role_name  = module.ecr.webapp_ecs_task_role_name
   async_worker_ecs_task_role_name  = module.ecr.async_worker_ecs_task_role_name
   non_critical_alarm_sns_topic_arn = module.monitoring.non_critical_alarm_sns_topic_arn
-  critical_alarm_sns_topic_arn     = module.monitoring.critical_alarm_sns_topic_arn
 }
 
 module "backup" {
   source = "../modules/backup"
 
+  providers = {
+    aws.eu-west-1 = aws.eu-west-1
+  }
+
   environment_name                 = local.environment_name
   s3_bucket_arns                   = [module.file_upload.safe_bucket_arn]
   backup_retention_days            = 7
   point_in_time_recovery_enabled   = true
+  cross_region_copy_enabled        = true
   non_critical_alarm_sns_topic_arn = module.monitoring.non_critical_alarm_sns_topic_arn
+  cross_account_copy               = null
+  database_arns                    = []
 }
 
 module "monitoring" {
@@ -264,24 +294,28 @@ module "monitoring" {
     aws.us-east-1 = aws.us-east-1
   }
 
-  environment_name                 = local.environment_name
-  cloudwatch_log_expiration_days   = local.cloudwatch_log_expiration_days
-  critical_alarm_email_address     = var.critical_alarm_email_address
-  non_critical_alarm_email_address = var.non_critical_alarm_email_address
-  alb_name                         = module.frontdoor.load_balancer.name
-  alb_arn_suffix                   = module.frontdoor.load_balancer.arn_suffix
-  alb_target_group_arn_suffix      = module.frontdoor.load_balancer.target_group_arn_suffix
-  ecs_cluster_name                 = var.task_definition_created ? module.ecs_service[0].ecs_cluster_name : ""
-  ecs_service_name                 = var.task_definition_created ? module.ecs_service[0].ecs_service_name : ""
-  elasticache_cluster_ids          = toset(module.redis.redis_cluster_ids)
-  database_allocated_storage       = local.database_allocated_storage
-  database_identifier              = module.database.database_identifier
-  backup_replication_kms_key_arn   = module.database.backup_replication_kms_key_arn
-  webapp_ecs_task_role_name        = module.ecr.webapp_ecs_task_role_name
-  enable_kms_cloudtrail_events     = var.enable_kms_cloudtrail_events
-  backup_vault_kms_key_arns        = module.backup.backup_vault_kms_key_arns
-  backup_role_arn                  = module.backup.backup_role_arn
-  backed_up_s3_bucket_names        = [module.file_upload.safe_bucket_name]
+  elasticache_serverless_cache_names      = toset([module.redis.serverless_cache_name])
+  elasticache_serverless_alarm_thresholds = var.valkey_alarm_thresholds
+  environment_name                        = local.environment_name
+  cloudwatch_log_expiration_days          = local.cloudwatch_log_expiration_days
+  critical_alarm_email_address            = var.critical_alarm_email_address
+  non_critical_alarm_email_address        = var.non_critical_alarm_email_address
+  alb_name                                = module.frontdoor.load_balancer.name
+  cloudfront_distribution_id              = module.frontdoor.cloudfront_distribution_id
+  alb_arn_suffix                          = module.frontdoor.load_balancer.arn_suffix
+  alb_target_group_arn_suffix             = module.frontdoor.load_balancer.target_group_arn_suffix
+  ecs_cluster_name                        = var.task_definition_created ? module.ecs_service[0].ecs_cluster_name : ""
+  ecs_service_name                        = var.task_definition_created ? module.ecs_service[0].ecs_service_name : ""
+  elasticache_cluster_ids                 = toset(module.redis.redis_cluster_ids)
+  database_allocated_storage              = local.database_allocated_storage
+  database_identifier                     = module.database.database_identifier
+  database_estimated_max_connections      = local.database_estimated_max_connections
+  backup_replication_kms_key_arn          = module.database.backup_replication_kms_key_arn
+  webapp_ecs_task_role_name               = module.ecr.webapp_ecs_task_role_name
+  enable_kms_cloudtrail_events            = var.enable_kms_cloudtrail_events
+  backup_vault_kms_key_arns               = module.backup.backup_vault_kms_key_arns
+  backup_role_arn                         = module.backup.backup_role_arn
+  backed_up_s3_bucket_names               = [module.file_upload.safe_bucket_name]
 }
 
 module "email_queue" {
@@ -291,7 +325,6 @@ module "email_queue" {
   webapp_ecs_task_role_name        = module.ecr.webapp_ecs_task_role_name
   async_worker_ecs_task_role_name  = module.ecr.async_worker_ecs_task_role_name
   non_critical_alarm_sns_topic_arn = module.monitoring.non_critical_alarm_sns_topic_arn
-  critical_alarm_sns_topic_arn     = module.monitoring.critical_alarm_sns_topic_arn
 }
 
 module "scheduled_tasks" {

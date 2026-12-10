@@ -5,7 +5,7 @@ This repository contains the Terraform configuration for the infrastructure of t
 ## Connecting to AWS
 
 ---
-#### *WARNING*: Logging into the production environment either via the AWS start page or via the AWS CLI will trigger a critical alarm. You should inform the team via the releavnt Teams channel before triggering this alarm.
+#### *WARNING*: Logging into the production environment either via the AWS start page or via the AWS CLI will trigger a critical alarm, which pages the on-call developer. Post in the Production Alarms chat before logging in.
 
 ---
 
@@ -122,6 +122,37 @@ For setting up environments to be able to run a terraform plan, you'll need to d
 
 Place this in your relevant pre-production terraform folder. We do not apply terraform directly on Prod.
 
+### NFT infrastructure and performance tests
+
+NFT infrastructure workflows check for active performance-test workflows, and
+performance tests check for active NFT apply and deploy workflows. These checks
+are not atomic: concurrent starts can still overlap. Local applies and direct
+AWS changes are not covered, so coordinate them with the test and deployment
+owners before making changes.
+
+The infrastructure checks use the workflow's `GITHUB_TOKEN` to read public
+workflow status, avoiding anonymous API rate limits. They fail closed if the
+token is unavailable, the API is unavailable, or the response is invalid.
+
+After an unsuccessful or interrupted performance run, inspect its private
+recovery checkpoints and verify the database, services and maintenance
+schedules before any NFT operation. The workflow checks do not prevent a new
+operation after a failed run ends. See the webapp performance-test recovery
+instructions; do not remove Terraform state locks as part of this procedure.
+
+Terraform configures production and NFT RDS with 100 GiB gp3 and a 500 GiB
+autoscaling ceiling.
+Storage cannot be reduced in place. The free-space alarm fires when less than
+5 GiB has been free for 5 minutes, which means storage autoscaling isn't keeping
+up; an RDS event warns when the ceiling is approached.
+
+The critical database connections alarm fires when connections exceed 80% of
+`database_estimated_max_connections` for 5 minutes. This is set in each
+environment's `main.tf` to the database's measured default `max_connections`,
+and is only used for alarm thresholds; it doesn't change the database's
+`max_connections`. When changing the instance class, update it by running
+`SHOW max_connections` on the database (see [Connecting to the database](#connecting-to-the-database)).
+
 ## Accessing deployed infrastructure
 
 ### Connecting to the database
@@ -192,15 +223,57 @@ The terraform will applied when your PR is merged.
 
 If there are problems, it may be necessary to make updates manually from the terminal using `terrform apply`, but we should aim to apply terraform via the git pipeline where possible.
 
+In production, `IP_RESTRICTIONS_ON` controls the global CloudFront IP restriction. When it is disabled, all hostnames except the public landlord hostname remain restricted to the same IPv4 allowlist. Detectify scanner IPs are allowed by an earlier WAF rule.
+
+Sentry's uptime monitoring IPs are included in the global IP allowlist in Integration, Test and Production (but not in the Production council allowlist), so Sentry uptime checks are not blocked. Sentry may change these IPs without notice: if uptime monitors start failing with blocked requests, compare the lists against https://sentry.io/api/0/uptime-ips/.
+
+### Alarms and Rootly
+
+Each environment has a critical and a non-critical alarm topic, emailing the addresses in the `CRITICAL_ALARMS_EMAIL` and `NON_CRITICAL_ALARMS_EMAIL` environment secrets, and a scheduled tasks alarm topic, which emails the non-critical address. Environments that set `create_us_east_1_critical_alarm_topic` also have a critical alarm topic in us-east-1, emailing the same address, for alarms on metrics only published there. Only put alarms on the critical topic if on-call can act on them out of hours.
+
+In production, the critical topics also send to a Rootly AWS CloudWatch alert source over HTTPS. Its webhook URL is the `ROOTLY_WEBHOOK_URL` production environment secret. Rootly opens an alert when an alarm goes into ALARM, and resolves it when the alarm goes back to OK, so every alarm needs `ok_actions` set to the same topic as its `alarm_actions`. The non-critical and scheduled tasks topics only send email.
+
+The following are set up by hand in Rootly, by an On-Call Admin:
+
+- The alert source's default urgency is High, which pages out of hours.
+- The alert source's description template is `{{ alert.data.Message.AlarmDescription }}`.
+- Alert grouping puts the external health check, no healthy hosts and 5xx alerts into one incident, as they usually have the same cause.
+
 ### Webapp service scaling
 
 Production and NFT webapp services use CPU target tracking. NFT's minimum, maximum and CPU target are configurable with `webapp_scaling_min_capacity`, `webapp_scaling_max_capacity` and `webapp_scaling_cpu_target`. Production's maximum of 15 is provisional: rerun the performance load test and review the result before applying to Production.
 
 The shared webapp service ignores changes to `desired_count` in all environments, including Integration and Test, so Terraform does not reconcile their webapp desired counts. Terraform continues to manage the async worker's desired count.
 
-Production has paired one-time Europe/London actions around the dates in `regional_deadlines`, which defaults to the 2027 regional registration deadlines. These raise the minimum to 6 at 07:00 the day before each deadline and restore it to 2 at 01:00 the day after. Terraform deliberately ignores changes to the Production minimum so an apply during a deadline window does not undo the schedule; change the minimum explicitly if an operational correction is required. The running-below-minimum alarm uses the configured baseline minimum of 2, not the temporarily raised minimum during these windows.
+Production has paired one-time Europe/London actions around the dates in `regional_deadlines`, which defaults to the 2027 regional registration deadlines. These raise the minimum to 6 at 07:00 two days before each deadline and restore it to 2 at 01:00 two days after. Terraform deliberately ignores changes to the Production minimum so an apply during a deadline window does not undo the schedule; change the minimum explicitly if an operational correction is required. The running-below-minimum alarm uses the configured baseline minimum of 2, not the temporarily raised minimum during these windows.
 
 The shared ECS task module sets the container stop timeout for webapp and worker tasks. The `ecs_task_definition` directories are separate Terraform roots and states for integration, test, NFT and Production: review and deploy their plans separately from the environment infrastructure plans.
+
+### Valkey Serverless alarm sizing
+
+The `valkey_alarm_thresholds` defaults of 150 MB (`150000000` bytes) and 20,000 ECPUs per minute are provisional warning levels. They were chosen as an illustrative cost-parity starting point with the existing Redis micro node, not as estimates of Production demand. Production is expected to need more than the current micro-sized workload. These provisional values can be used at go-live; the actual Production thresholds do not need to be known in advance.
+
+Use the [webapp performance plan](https://github.com/communitiesuk/prsdb-webapp/blob/main/docs/GatlingPerformanceTestsReadMe.md#limitations-and-evidence) and [configured ramp profile](https://github.com/communitiesuk/prsdb-webapp/blob/main/src/gatling/kotlin/uk/gov/communities/prsdb/webapp/performance/BaselineLoadProfile.kt) to record expected normal, ramp-up and deadline/spike workloads in the performance ramp-up plan. Treat these as planning assumptions, not as a substitute for live measurements.
+
+During the first weeks after switching Production traffic to Valkey, review observed `BytesUsedForCache` and the 60-second `Sum` of `ElastiCacheProcessingUnits` against actual workload. Account for the request mix, stored session sizes, effective session timeout, other cached data, background traffic and agreed headroom, then adjust the thresholds and record the evidence in the performance ramp-up plan. Reassess them before material traffic increases.
+
+Journey arrival rates are not HTTP request, concurrent-session or ECPU rates, and a short ramp alone does not establish retained-session storage over the full session lifetime. These alarms warn about usage; they do not impose capacity or spending caps.
+
+### External health check
+
+All other alarms run in eu-west-2, so a regional outage would silence them, and none of them would notice CloudFront or the WAF failing. To cover this, Production has a Route 53 HTTPS health check on `https://<app host>/healthcheck`. Requests go through CloudFront, the URL rewriter and the WAF. If the check is unhealthy for 3 minutes in a row, the `production-external-health-check` alarm in us-east-1 notifies the `production-critical-alarm-sns-topic-us-east-1` topic. Route 53 only publishes health check metrics in us-east-1, and an alarm can only notify a topic in its own region. The health check is also associated with the Shield Advanced protections for CloudFront and the load balancer, which Shield proactive engagement requires.
+
+The check only looks at the status code, and Route 53 does not follow redirects. So maintenance mode and the IP-restriction redirect both count as healthy.
+
+An environment opts in by passing `external_health_check_host` to the `frontdoor` module, and `create_us_east_1_critical_alarm_topic = true` and `module.frontdoor.external_health_check` to the `monitoring` module. The us-east-1 critical alarm topic is separate from the health check, so other alarms on us-east-1-only metrics (such as CloudFront) can reuse it. The host must be one of the CloudFront domain names. It must also be the local council IP restriction's `public_host`, because the WAF blocks Route 53's health checkers on any other host. Terraform preconditions enforce both rules, and the `monitoring` module rejects a health check without the us-east-1 topic. Production passes its app host.
+
+### Redis to Valkey transition
+
+The Valkey Serverless cache was provisioned alongside the existing Redis replication group by [#425](https://github.com/communitiesuk/prsdb-infra/pull/425). This change updates ECS task definitions to connect to Valkey using its separately published endpoint, port and ACL username, while retaining the Redis endpoint parameters for rollback. It allows ECS connections on ports 6379 and 6380, preserves the existing password secret and TLS configuration, and points the dashboard at Serverless metrics. The webapp image must include [communitiesuk/prsdb-webapp#2446](https://github.com/communitiesuk/prsdb-webapp/pull/2446). The environment and `ecs_task_definition` directories use separate Terraform states and must be planned and applied separately. AWS service quotas and scaling behaviour still apply.
+
+Before directing production traffic to Valkey, verify the deployed webapp's TLS, authentication, cluster discovery and Spring Session login/session-ID rotation against the actual Serverless cache in a non-production environment. Spring Session may rename a persisted session key when the ID rotates. Spring Data Redis's cluster-aware client falls back to `DUMP`, `RESTORE` and `DEL` for cross-slot renames, but this is not an atomic server-side rename and the webapp's standalone Redis tests do not establish that it works on Serverless. Retaining Redis alone does not share sessions between the two caches: mixed task revisions can lead to reauthentication or failed requests.
+
+Roll out and verify the ECS tasks after the separate Terraform plans are reviewed and applied. Coordinate the deployment because mixed old and new task revisions can cause repeated reauthentication or failed requests. For rollback, deploy the previous Redis task-definition revision and restore its Terraform configuration; retain the Redis group, endpoint parameters, password and network access until rollback is no longer needed. Sessions are not transferred between caches. Removing the legacy Redis replication group, subnet group and slow-log group belongs in a follow-up after the transition and retention review. The log group has `prevent_destroy`; deleting it and its encryption key requires an explicit retention/export decision and removal of that protection.
 
 ### Running tests
 We have javascript testing setup, initially this is for testing cloudfront functions.
@@ -347,19 +420,21 @@ See [Access logs for your Application Load Balancer](https://docs.aws.amazon.com
 
 AWS Backup backs up the safe bucket, which holds uploaded files that have passed virus scanning (`prsdb-uploaded-files-<environment>`), to the `prsdb-backup-vault-<environment>` backup vault in `eu-west-2`.
 A continuous backup lets the bucket be restored to any point in time within the retention period: 35 days in production and 7 days in integration, test, and NFT.
+Each day a snapshot of the bucket is also taken in `eu-west-2` and copied to the `prsdb-backup-vault-<environment>` backup vault in `eu-west-1`, kept for the same retention period.
+In NFT and production, each daily snapshot is also copied to the `prsdb-backup-vault-<environment>` backup vault in the [production backup account](#production-backup-account), kept for 90 days in production and 7 days in NFT.
 Objects that have been in a backup vault for 60 days move to AWS Backup's lower-cost storage tier.
 
-The backups are configured by the `backup` module and can be switched off per environment with `point_in_time_recovery_enabled` in `terraform/<environment>/main.tf`.
+The backups are configured by the `backup` module and can be switched off per environment with `point_in_time_recovery_enabled`, `cross_region_copy_enabled` and `cross_account_copy` in `terraform/<environment>/main.tf`.
 Switching them off stops new backups; existing recovery points are kept until they expire.
-The backup vault's access policy stops anyone deleting recovery points or shortening their retention, so they are only removed when they expire.
+The backup vaults' access policies stop anyone deleting recovery points or shortening their retention, so they are only removed when they expire.
 Changing `backup_retention_days` stops the current continuous backup and starts a new full one, which also triggers the `<environment>-backup-failure` alarm once.
 
 Continuous backups need the bucket's Amazon EventBridge notifications to stay on; if they are turned off, backups stop without any job failing.
-Two non-critical alarms watch the backups:
-- `<environment>-backup-failure`: a backup job failed or completed with issues, or a continuous backup stopped
-- `s3-backup-at-risk-<environment>`: a backup vault, plan, selection or recovery point was deleted, a backup vault's access policy was changed or deleted, a backup vault KMS key was disabled or scheduled for deletion (except in NFT, where CloudTrail does not log KMS events), or the safe bucket's notification settings changed
+Two alarms watch the backups:
+- `<environment>-backup-failure` (non-critical): a backup job failed or completed with issues, a copy to `eu-west-1` or the production backup account failed, or a continuous backup stopped
+- `s3-backup-at-risk-<environment>` (critical, pages the on-call developer in production): a backup vault, plan, selection or recovery point was deleted, a backup vault's access policy was changed or deleted, a backup vault KMS key was disabled or scheduled for deletion (except in NFT, where CloudTrail does not log KMS events), or the safe bucket's notification settings changed
 
-Terraform changes that delete a backup plan or selection, or change the vault's access policy or the bucket's notifications, also trigger these alarms once.
+Terraform changes that delete a backup plan or selection, or change a backup vault's access policy or the bucket's notifications, also trigger these alarms once. Post in the Production Alarms chat before deploying such a change to production.
 
 ### Restoring the safe bucket
 
@@ -373,6 +448,147 @@ Terraform changes that delete a backup plan or selection, or change the vault's 
 
 Restored objects are stored in S3 Standard with new version IDs and creation dates.
 Delete any bucket created for a restore once it is no longer needed, as it is not managed by Terraform.
+
+### Restoring the safe bucket from the eu-west-1 copies
+
+Use the copies if `eu-west-2` is unavailable.
+They are daily snapshots, so they restore the bucket as it was when the snapshot was taken, not to any point in time.
+
+1. In the AWS Backup console in `eu-west-1`, open the `prsdb-backup-vault-<environment>` backup vault and select the latest recovery point for `arn:aws:s3:::prsdb-uploaded-files-<environment>`.
+2. Choose **Restore** and restore to a new bucket in `eu-west-1`. A recovery point can only be restored in its own region.
+3. Leave **Restore ACLs** off.
+4. For encryption, choose SSE-S3 or a KMS key in `eu-west-1`; the bucket's `eu-west-2` key cannot be used.
+5. Choose the `prsdb-AWSBackup-role-<environment>` IAM role and start the restore.
+
+### Restoring the safe bucket from the backup account's copies
+
+Use the copies in the production backup account if the environment's own backups have been lost or cannot be trusted.
+They are daily snapshots, so they restore the bucket as it was when the snapshot was taken, not to any point in time.
+AWS Backup cannot restore across accounts, so first copy the recovery point back to the environment's account.
+
+1. In the production backup account's AWS Backup console in `eu-west-2`, open the `prsdb-backup-vault-<environment>` backup vault and select the recovery point for `arn:aws:s3:::prsdb-uploaded-files-<environment>`.
+2. Choose **Copy**, turn on **Copy to another account's vault**, and enter `arn:aws:backup:eu-west-2:<environment account id>:backup-vault:prsdb-backup-vault-<environment>`.
+3. Set the copy to expire a few days after you need it. Its age counts from when the snapshot was taken, not when it was copied, so add a few days to the recovery point's age: for example, 47 days for a recovery point taken 40 days ago. The environment's backup vault stops anyone deleting the copy before it expires.
+4. Choose the `prsdb-AWSBackup-copy-back-role-<environment>` IAM role, start the copy, and follow its progress under **Jobs** > **Copy jobs**.
+5. In the environment's account, open the `prsdb-backup-vault-<environment>` backup vault in `eu-west-2`, select the copied recovery point, choose **Restore**, and restore to a new bucket.
+6. Leave **Restore ACLs** off, choose the `alias/uploaded-files-encryption-<environment>` KMS key, then choose the `prsdb-AWSBackup-role-<environment>` IAM role and start the restore.
+
+Then copy the objects you need into the safe bucket, as in [Restoring the safe bucket](#restoring-the-safe-bucket).
+
+## Database backups
+
+RDS keeps automated backups of each environment's database for point in time recovery, 35 days in production, and replicates them to `eu-west-1`.
+
+In production, AWS Backup also takes a snapshot of the database each day at 06:00 UTC, at the same time as the safe bucket's daily snapshot, and keeps it for 7 days in the `prsdb-backup-vault-production` backup vault in `eu-west-2`.
+Each snapshot is copied to the `prsdb-backup-vault-production` backup vault in the [production backup account](#production-backup-account) and kept there for 90 days.
+The snapshots are encrypted with the database's `alias/rds-database-production` KMS key, whose key policy lets the production backup account use it through AWS Backup and RDS to make the copies.
+They use their own backup plan, `prsdb-database-backup-plan-production`, without continuous backups, because AWS Backup continuous backups of the database aren't compatible with replicating its automated backups to `eu-west-1`.
+
+NFT's database is encrypted with the AWS managed RDS key, which can't be shared with another account, so its snapshots can't be copied there.
+The snapshots are switched on by `database_arns` on the `backup` module, and the key policy by `cross_account_backup_account_id` on the `rds` module, in `terraform/<environment>/main.tf`.
+The `<environment>-backup-failure` alarm also covers the database's backup and copy jobs.
+
+## GuardDuty findings alarms
+
+GuardDuty is enabled and managed by the platform team, whose account is the GuardDuty administrator.
+Each environment sends GuardDuty findings in `eu-west-2` with a severity of 4 or more to the `<environment>-guardduty-findings` log group, which raises two alarms:
+- `<environment>-guardduty-high-severity` (critical): a finding with a severity of 7 or more (high and critical findings and attack sequences), other than an `Object:S3/MaliciousFile` finding
+- `<environment>-guardduty-medium-severity` (non-critical): a finding with a severity from 4 to 6.9, or an `Object:S3/MaliciousFile` finding
+
+GuardDuty reports findings about global IAM and STS activity in every region, so `eu-west-2` receives those, but findings about resources in other regions don't raise an alarm.
+
+GuardDuty raises an `Object:S3/MaliciousFile` finding when malware protection finds an infected file in the quarantine bucket.
+GuardDuty rates these as high, but the webapp already handles infected uploads, so they raise the non-critical alarm.
+Uploading a test file such as the EICAR test file in a non-production environment also raises the non-critical alarm.
+
+GuardDuty reports a recurring finding again every 6 hours by default, so its alarm fires again until the finding stops recurring or the platform team adds a suppression rule for it.
+Archiving a finding by hand doesn't stop these notifications.
+To investigate, find the event in the log group, then review the finding in the GuardDuty console in `eu-west-2`.
+
+## Production backup account
+
+The production backup account is a separate AWS account for cross-account copies of NFT and production backups.
+Access is deliberately limited to a few people and GitHub Actions has no access, so the Terraform in `terraform/production-backup` is planned and applied manually by someone with access.
+
+If you have access, add the account's profile to your `~/.aws/config` (see `setup/profile-template`):
+
+```shell
+[profile mhclg-prod-backup]
+sso_session = mhclg-sso
+sso_account_id = <prod backup account id>
+sso_role_name = developer_role
+region = eu-west-2
+```
+
+Start an `aws-vault exec mhclg-prod-backup` session, then run `terraform init`, `terraform plan` and `terraform apply` in `terraform/production-backup`.
+Its state backend is in `terraform/production-backup/backend` and was bootstrapped as described in [Bootstrapping the terraform backend](#bootstrapping-the-terraform-backend).
+
+Both folders set `allowed_account_ids` on the AWS provider, so Terraform stops with an error if it runs with credentials for any other account.
+
+### Backup vaults
+
+NFT and production each have their own backup vault in this account for cross-account copies of their backups, `prsdb-backup-vault-<environment>` in `eu-west-2`, so NFT can move to its own backup account later without affecting production's copies.
+Each vault is encrypted with its own KMS key, `alias/backup-vault-<environment>`.
+The key policy lets the environment's account use the key through AWS Backup and RDS, which it needs to copy a recovery point back for a restore.
+The vault's access policy lets only the environment's account copy into it, and stops anyone deleting recovery points or shortening their retention.
+Objects that have been in a vault for 60 days move to AWS Backup's lower-cost storage tier.
+Each vault also has a `prsdb-AWSBackup-copy-back-role-<environment>` IAM role, used to copy recovery points back to the environment's account for a restore (see [Restoring the safe bucket from the backup account's copies](#restoring-the-safe-bucket-from-the-backup-accounts-copies)).
+The environment's `eu-west-2` backup vault and its key accept copies from this account.
+
+Each vault has a Vault Lock in governance mode, which rejects new copies whose retention is outside its limits: 90 to 365 days for production and 7 to 35 days for NFT.
+Copies already in the vault keep the retention they were made with.
+In governance mode, anyone allowed to remove the lock can still remove it.
+
+To switch a vault to compliance mode, set `changeable_for_days` on its `aws_backup_vault_lock_configuration` in `terraform/modules/backup_account_vault`, and Terraform replaces the lock.
+The lock can still be changed or removed for that many days.
+After that, nobody, including AWS, can remove the lock, change its limits or delete recovery points before they expire, and the vault can only be deleted once it is empty.
+This cannot be undone.
+
+### Break-glass user
+
+The `production-backup-break-glass` IAM user gives console access to the account when Entra ID, and so AWS SSO, is unavailable.
+Only use it in that situation, and tell the team when you do.
+Its password and MFA device are held outside the account by the few people with access.
+
+Terraform manages the user, its `production-backup-break-glass` group and their policies, but not the credentials, so no secrets are in the Terraform state.
+The group has the same permissions as `developer_role`: each apply copies the inline policy from the `developer_role` SSO permission set (read with the `awscc` provider) and attaches any managed policies it has, so the plan shows any change to them.
+Without MFA, the user can only set up its MFA device and change its password.
+
+Sign in at `https://<prod backup account id>.signin.aws.amazon.com/console` with the user name, password and MFA code.
+The account's password policy expires passwords after 90 days, so you may be asked to set a new one; store it with the MFA device afterwards.
+
+To use the CLI or Terraform, add these profiles to your `~/.aws/config`:
+
+```shell
+[profile mhclg-prod-backup-break-glass]
+region = eu-west-2
+
+[profile mhclg-prod-backup-break-glass-terraform]
+credential_process = aws configure export-credentials --profile mhclg-prod-backup-break-glass --format process
+region = eu-west-2
+```
+
+Run `aws login --profile mhclg-prod-backup-break-glass` (AWS CLI 2.32 or later) and sign in as the break-glass user in the browser.
+The CLI can then use the `mhclg-prod-backup-break-glass` profile directly.
+Terraform's AWS provider cannot read `aws login` sessions, so set `AWS_PROFILE` to `mhclg-prod-backup-break-glass-terraform` before running Terraform in `terraform/production-backup`.
+`aws-vault exec mhclg-prod-backup-break-glass-terraform` also works, but the credentials it passes to Terraform expire after at most 15 minutes, so use `AWS_PROFILE` for anything longer.
+
+#### Setting up the break-glass credentials
+
+`developer_role` cannot set a password or MFA device for a user, so the break-glass user sets up its own, using a temporary access key.
+Do not leave the access key, password or MFA seed in your shell history or on disk.
+
+1. Create a temporary access key: `aws-vault exec mhclg-prod-backup -- aws iam create-access-key --user-name production-backup-break-glass`.
+2. In a new shell, set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION=eu-west-2` to act as the break-glass user, then create and enable its MFA device:
+   ```shell
+   aws iam create-virtual-mfa-device --virtual-mfa-device-name production-backup-break-glass --bootstrap-method Base32StringSeed --outfile <seed file>
+   aws iam enable-mfa-device --user-name production-backup-break-glass --serial-number arn:aws:iam::<prod backup account id>:mfa/production-backup-break-glass --authentication-code1 <code> --authentication-code2 <next code>
+   ```
+   Store the seed from the seed file securely outside the account, add it to an authenticator, and delete the file.
+3. Start an MFA session with `aws sts get-session-token --serial-number arn:aws:iam::<prod backup account id>:mfa/production-backup-break-glass --token-code <code>`, set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN` from its output, then set a password that meets the account's password policy:
+   `aws iam create-login-profile --user-name production-backup-break-glass --password <password>`.
+4. Close that shell and delete the temporary key: `aws-vault exec mhclg-prod-backup -- aws iam delete-access-key --user-name production-backup-break-glass --access-key-id <access key id>`.
+5. Sign in to the console as the break-glass user to check the password and MFA work, then store the password with the MFA seed.
 
 ## Creating a new scheduled task
 

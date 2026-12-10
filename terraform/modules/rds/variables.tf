@@ -23,6 +23,12 @@ variable "allocated_storage" {
   description = "The allocated DB storage in gibibytes."
 }
 
+variable "max_allocated_storage" {
+  type        = number
+  description = "The maximum DB storage in gibibytes for storage autoscaling."
+  default     = null
+}
+
 variable "backup_retention_period" {
   type        = number
   description = "The number of days to retain db backups for. If 0 then the database will not be backed up"
@@ -72,4 +78,18 @@ variable "bastion_group_id" {
 variable "cross_region_backup_replication_enabled" {
   type        = bool
   description = "Whether to replicate automated backups to eu-west-1 for cross-region point in time recovery"
+}
+
+variable "customer_managed_kms_key_enabled" {
+  type        = bool
+  description = "Whether to encrypt the database with a customer managed KMS key, which cross-account copies of its backups need. Changing this replaces the database"
+}
+
+variable "cross_account_backup_account_id" {
+  type        = string
+  description = "ID of the backup account whose AWS Backup copies the database's snapshots, which the database's KMS key then allows, or null to not allow it. Needs customer_managed_kms_key_enabled"
+  validation {
+    condition     = var.cross_account_backup_account_id == null ? true : can(regex("^[0-9]{12}$", var.cross_account_backup_account_id)) && var.customer_managed_kms_key_enabled
+    error_message = "Backup account ID must be 12 digits, and cross-account copies need customer_managed_kms_key_enabled"
+  }
 }

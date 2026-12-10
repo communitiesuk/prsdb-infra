@@ -15,6 +15,7 @@ permissions:
 env:
   TF_VAR_critical_alarm_email_address: ${{ secrets.CRITICAL_ALARMS_EMAIL }}
   TF_VAR_non_critical_alarm_email_address: ${{ secrets.NON_CRITICAL_ALARMS_EMAIL }}
+  TF_VAR_rootly_webhook_url: ${{ secrets.ROOTLY_WEBHOOK_URL }}
 
 jobs:
   validate-target-environment:
@@ -68,6 +69,22 @@ jobs:
         working-directory: terraform/${{ inputs.environment }}/backend
         run: terraform validate
 
+      - name: Terraform init production-backup folder
+        working-directory: terraform/production-backup
+        run: terraform init -backend=false
+
+      - name: Terraform validate production-backup folder
+        working-directory: terraform/production-backup
+        run: terraform validate
+
+      - name: Terraform init production-backup backend folder
+        working-directory: terraform/production-backup/backend
+        run: terraform init -backend=false
+
+      - name: Terraform validate production-backup backend folder
+        working-directory: terraform/production-backup/backend
+        run: terraform validate
+
   tflint:
     name: tflint
     needs: validate-target-environment
@@ -82,7 +99,7 @@ jobs:
           terraform_version: 1.9.1
 
       - name: Cache plugin directory for tflint
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: ~/.tflint.d/plugins
           key: ubuntu-latest-tflint-${{ hashFiles('.tflint.hcl') }}
@@ -156,6 +173,7 @@ jobs:
     env:
       TF_VAR_critical_alarm_email_address: ''
       TF_VAR_non_critical_alarm_email_address: ''
+      TF_VAR_rootly_webhook_url: ''
     permissions:
       contents: read
     steps:
@@ -173,6 +191,31 @@ jobs:
 
       - name: Terraform test S3 bucket module
         working-directory: terraform/modules/s3_bucket
+        run: terraform test
+
+  test-elasticache:
+    name: Test ElastiCache module
+    runs-on: ubuntu-latest
+    env:
+      AWS_DEFAULT_REGION: eu-west-2
+      AWS_EC2_METADATA_DISABLED: 'true'
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.1
+
+      - name: Terraform init ElastiCache module
+        working-directory: terraform/modules/elasticache
+        run: terraform init -backend=false
+
+      - name: Terraform test ElastiCache module
+        working-directory: terraform/modules/elasticache
         run: terraform test
 
   test-webapp-scaling:
@@ -204,3 +247,8 @@ jobs:
           terraform -chdir=terraform/nft test
           terraform -chdir=terraform/production init -backend=false
           terraform -chdir=terraform/production test
+
+      - name: Test frontdoor IP restrictions
+        run: |
+          terraform -chdir=terraform/production init -backend=false -test-directory=frontdoor-tests
+          terraform -chdir=terraform/production test -test-directory=frontdoor-tests

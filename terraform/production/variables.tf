@@ -1,3 +1,16 @@
+variable "valkey_alarm_thresholds" {
+  description = "Provisional Serverless warning thresholds in bytes and ECPUs per minute; review after representative usage."
+  type = object({
+    bytes       = number
+    ecpu_minute = number
+  })
+  default = {
+    bytes       = 150000000
+    ecpu_minute = 20000
+  }
+  nullable = false
+}
+
 variable "ssl_certs_created" {
   description = "Indicates whether ssl certificates have already been manually created"
   type        = bool
@@ -43,6 +56,16 @@ variable "non_critical_alarm_email_address" {
   description = "Email address to receive non-critical CloudWatch alarm notifications"
   type        = string
   sensitive   = true
+}
+
+variable "rootly_webhook_url" {
+  description = "Webhook URL of the Rootly CloudWatch alert source that pages on-call"
+  type        = string
+  sensitive   = true
+  validation {
+    condition     = length(var.rootly_webhook_url) > 0
+    error_message = "Set the ROOTLY_WEBHOOK_URL production environment secret, so alarms page on-call."
+  }
 }
 
 variable "ip_restrictions_on" {

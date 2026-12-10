@@ -28,6 +28,17 @@ jobs:
       id-token: write
       contents: read
     steps:
+      - uses: actions/checkout@v4
+        if: inputs.environment == 'nft' && github.repository == 'communitiesuk/prsdb-infra'
+        with:
+          persist-credentials: false
+
+      - name: Check for active NFT performance tests
+        if: inputs.environment == 'nft' && github.repository == 'communitiesuk/prsdb-infra'
+        run: bash scripts/check-nft-workflows.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -39,3 +50,7 @@ jobs:
 
       - name: Update async worker ECS service
         run: aws ecs update-service --cluster ${{ inputs.environment }}-app --service ${{ inputs.environment }}-async-worker --task-definition prsdb-async-worker-${{ inputs.environment }} --force-new-deployment
+
+      - name: Wait for NFT ECS services
+        if: inputs.environment == 'nft'
+        run: aws ecs wait services-stable --cluster nft-app --services nft-app nft-async-worker
