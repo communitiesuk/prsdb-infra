@@ -207,6 +207,10 @@ locals {
       value = data.aws_ssm_parameter.plausible_transaction_event_start_date.value
     },
     {
+      name  = "SENTRY_UPTIME_MONITOR_ID"
+      value = data.aws_ssm_parameter.sentry_uptime_monitor_id.value
+    },
+    {
       name  = "SPRING_PROFILES_ACTIVE"
       value = "default, ${local.environment_name}, redis-cluster"
     },
@@ -304,6 +308,10 @@ locals {
     {
       name      = "PLAUSIBLE_API_KEY"
       valueFrom = data.aws_secretsmanager_secret.plausible_api_key.arn
+    },
+    {
+      name      = "SENTRY_API_TOKEN"
+      valueFrom = data.aws_secretsmanager_secret.sentry_api_token.arn
     },
   ]
 }

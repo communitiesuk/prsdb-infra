@@ -107,6 +107,10 @@ data "aws_secretsmanager_secret" "plausible_api_key" {
   name = "tf-${local.environment_name}-prsdb-plausible-api-key"
 }
 
+data "aws_secretsmanager_secret" "sentry_api_token" {
+  name = "tf-${local.environment_name}-prsdb-sentry-api-token"
+}
+
 data "aws_secretsmanager_secret" "gov_uk_pay_api_key" {
   name = "tf-${local.environment_name}-prsdb-gov-uk-pay-api-key"
 }
@@ -180,6 +184,10 @@ data "aws_ssm_parameter" "plausible_domain_id" {
 
 data "aws_ssm_parameter" "plausible_transaction_event_start_date" {
   name = "${local.environment_name}-prsdb-plausible-transaction-event-start-date"
+}
+
+data "aws_ssm_parameter" "sentry_uptime_monitor_id" {
+  name = "${local.environment_name}-prsdb-sentry-uptime-monitor-id"
 }
 
 data "aws_ssm_parameter" "beta_feedback_team_email_address" {
