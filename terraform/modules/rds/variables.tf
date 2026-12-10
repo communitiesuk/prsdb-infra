@@ -84,3 +84,12 @@ variable "customer_managed_kms_key_enabled" {
   type        = bool
   description = "Whether to encrypt the database with a customer managed KMS key, which cross-account copies of its backups need. Changing this replaces the database"
 }
+
+variable "cross_account_backup_account_id" {
+  type        = string
+  description = "ID of the backup account whose AWS Backup copies the database's snapshots, which the database's KMS key then allows, or null to not allow it. Needs customer_managed_kms_key_enabled"
+  validation {
+    condition     = var.cross_account_backup_account_id == null ? true : can(regex("^[0-9]{12}$", var.cross_account_backup_account_id)) && var.customer_managed_kms_key_enabled
+    error_message = "Backup account ID must be 12 digits, and cross-account copies need customer_managed_kms_key_enabled"
+  }
+}

@@ -1,5 +1,15 @@
 data "aws_caller_identity" "current" {}
 
+data "aws_region" "current" {}
+
+locals {
+  backup_account_root_arns = var.cross_account_backup_account_id == null ? [] : ["arn:aws:iam::${var.cross_account_backup_account_id}:root"]
+  backup_and_rds_services = [
+    "backup.${data.aws_region.current.region}.amazonaws.com",
+    "rds.${data.aws_region.current.region}.amazonaws.com",
+  ]
+}
+
 resource "aws_kms_key" "performance_insights" {
   description             = "KMS key used for db performance insights."
   enable_key_rotation     = true
@@ -67,5 +77,83 @@ data "aws_iam_policy_document" "kms_database" {
     actions = ["kms:*"]
 
     resources = [aws_kms_key.database[0].arn]
+  }
+
+  dynamic "statement" {
+    for_each = local.backup_account_root_arns
+
+    content {
+      sid = "DescribeKeyFromBackupAccount"
+
+      principals {
+        type        = "AWS"
+        identifiers = [statement.value]
+      }
+
+      actions = ["kms:DescribeKey"]
+
+      resources = [aws_kms_key.database[0].arn]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = local.backup_account_root_arns
+
+    content {
+      sid = "UseKeyFromBackupAccountThroughBackupAndRds"
+
+      principals {
+        type        = "AWS"
+        identifiers = [statement.value]
+      }
+
+      actions = [
+        "kms:Encrypt",
+        "kms:Decrypt",
+        "kms:ReEncrypt*",
+        "kms:GenerateDataKey*",
+      ]
+
+      resources = [aws_kms_key.database[0].arn]
+
+      condition {
+        test     = "StringEquals"
+        variable = "kms:ViaService"
+        values   = local.backup_and_rds_services
+      }
+    }
+  }
+
+  dynamic "statement" {
+    for_each = local.backup_account_root_arns
+
+    content {
+      sid = "GrantKeyFromBackupAccountToAwsResources"
+
+      principals {
+        type        = "AWS"
+        identifiers = [statement.value]
+      }
+
+      actions = [
+        "kms:CreateGrant",
+        "kms:ListGrants",
+        "kms:RevokeGrant",
+      ]
+
+      resources = [aws_kms_key.database[0].arn]
+
+      condition {
+        test     = "Bool"
+        variable = "kms:GrantIsForAWSResource"
+        values   = ["true"]
+      }
+
+      condition {
+        test     = "StringEquals"
+        variable = "kms:ViaService"
+        values   = local.backup_and_rds_services
+      }
+    }
   }
 }

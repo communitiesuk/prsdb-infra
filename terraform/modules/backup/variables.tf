@@ -48,3 +48,12 @@ variable "non_critical_alarm_sns_topic_arn" {
   type        = string
   default     = null
 }
+
+variable "database_arns" {
+  description = "ARNs of the RDS databases to snapshot daily and copy to the backup account, or an empty list to not back them up with AWS Backup. Needs cross_account_copy, and each database's KMS key must allow the backup account"
+  type        = list(string)
+  validation {
+    condition     = length(var.database_arns) == 0 || var.cross_account_copy != null
+    error_message = "Database backups need cross_account_copy"
+  }
+}
