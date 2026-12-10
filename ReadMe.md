@@ -475,6 +475,19 @@ AWS Backup cannot restore across accounts, so first copy the recovery point back
 
 Then copy the objects you need into the safe bucket, as in [Restoring the safe bucket](#restoring-the-safe-bucket).
 
+## Database backups
+
+RDS keeps automated backups of each environment's database for point in time recovery, 35 days in production, and replicates them to `eu-west-1`.
+
+In production, AWS Backup also takes a snapshot of the database each day at 06:00 UTC, at the same time as the safe bucket's daily snapshot, and keeps it for 7 days in the `prsdb-backup-vault-production` backup vault in `eu-west-2`.
+Each snapshot is copied to the `prsdb-backup-vault-production` backup vault in the [production backup account](#production-backup-account) and kept there for 90 days.
+The snapshots are encrypted with the database's `alias/rds-database-production` KMS key, whose key policy lets the production backup account use it through AWS Backup and RDS to make the copies.
+They use their own backup plan, `prsdb-database-backup-plan-production`, without continuous backups, because AWS Backup continuous backups of the database aren't compatible with replicating its automated backups to `eu-west-1`.
+
+NFT's database is encrypted with the AWS managed RDS key, which can't be shared with another account, so its snapshots can't be copied there.
+The snapshots are switched on by `database_arns` on the `backup` module, and the key policy by `cross_account_backup_account_id` on the `rds` module, in `terraform/<environment>/main.tf`.
+The `<environment>-backup-failure` alarm also covers the database's backup and copy jobs.
+
 ## GuardDuty findings alarms
 
 GuardDuty is enabled and managed by the platform team, whose account is the GuardDuty administrator.

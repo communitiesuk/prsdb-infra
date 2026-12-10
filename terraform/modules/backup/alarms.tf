@@ -122,7 +122,7 @@ resource "aws_cloudwatch_metric_alarm" "backup_failure" {
   treat_missing_data  = "notBreaching"
 
   alarm_description = <<-EOT
-    An AWS Backup job failed or completed with issues, a copy to eu-west-1 or the backup account failed, or a continuous backup stopped, so S3 backups may be incomplete.
+    An AWS Backup job failed or completed with issues, a copy to eu-west-1 or the backup account failed, or a continuous backup stopped, so S3 or database backups may be incomplete.
     Find the event in the ${module.backup_failure_log_group.name} log group and the job under Jobs in the AWS Backup console,
     fix the cause, then check the next backup job completes without a status message.
   EOT

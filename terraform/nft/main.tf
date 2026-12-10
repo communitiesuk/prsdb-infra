@@ -240,6 +240,7 @@ module "database" {
   bastion_group_id                        = module.bastion.security_group_id
   cross_region_backup_replication_enabled = true
   customer_managed_kms_key_enabled        = false
+  cross_account_backup_account_id         = null
 }
 
 module "redis" {
@@ -319,6 +320,7 @@ module "backup" {
     backup_account_id = "874783665258"
     retention_days    = 7
   }
+  database_arns = []
 }
 
 module "monitoring" {

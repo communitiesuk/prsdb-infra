@@ -228,6 +228,7 @@ module "database" {
   bastion_group_id                        = module.bastion.security_group_id
   cross_region_backup_replication_enabled = true
   customer_managed_kms_key_enabled        = false
+  cross_account_backup_account_id         = null
 }
 
 module "redis" {
@@ -286,6 +287,7 @@ module "backup" {
   cross_region_copy_enabled        = true
   non_critical_alarm_sns_topic_arn = module.monitoring.non_critical_alarm_sns_topic_arn
   cross_account_copy               = null
+  database_arns                    = []
 }
 
 module "monitoring" {

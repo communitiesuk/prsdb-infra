@@ -191,6 +191,7 @@ module "database" {
   bastion_group_id                        = module.bastion.security_group_id
   cross_region_backup_replication_enabled = <true or false>
   customer_managed_kms_key_enabled        = true
+  cross_account_backup_account_id         = <null, or "<backup account id>" to let its AWS Backup copy the database's snapshots>
 }
 
 module "redis" {
@@ -251,6 +252,7 @@ module "backup" {
   cross_region_copy_enabled        = <true or false>
   non_critical_alarm_sns_topic_arn = var.task_definition_created ? module.monitoring[0].non_critical_alarm_sns_topic_arn : null
   cross_account_copy               = <null, or { backup_account_id = "<backup account id>", retention_days = <copy retention period> }>
+  database_arns                    = <[], or [module.database.database_arn] to copy daily database snapshots to the backup account>
 }
 
 module "monitoring" {
