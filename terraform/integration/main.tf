@@ -285,6 +285,7 @@ module "backup" {
   point_in_time_recovery_enabled   = true
   cross_region_copy_enabled        = true
   non_critical_alarm_sns_topic_arn = module.monitoring.non_critical_alarm_sns_topic_arn
+  cross_account_copy               = null
 }
 
 module "monitoring" {
