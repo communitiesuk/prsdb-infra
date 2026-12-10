@@ -496,6 +496,23 @@ Its state backend is in `terraform/production-backup/backend` and was bootstrapp
 
 Both folders set `allowed_account_ids` on the AWS provider, so Terraform stops with an error if it runs with credentials for any other account.
 
+### Backup vaults
+
+NFT and production each have their own backup vault in this account for cross-account copies of their backups, `prsdb-backup-vault-<environment>` in `eu-west-2`, so NFT can move to its own backup account later without affecting production's copies.
+Each vault is encrypted with its own KMS key, `alias/backup-vault-<environment>`.
+The key policy lets the environment's account use the key through AWS Backup and RDS, which it needs to copy a recovery point back for a restore.
+The vault's access policy lets only the environment's account copy into it, and stops anyone deleting recovery points or shortening their retention.
+Objects that have been in a vault for 60 days move to AWS Backup's lower-cost storage tier.
+
+Each vault has a Vault Lock in governance mode, which rejects new copies whose retention is outside its limits: 90 to 365 days for production and 7 to 35 days for NFT.
+Copies already in the vault keep the retention they were made with.
+In governance mode, anyone allowed to remove the lock can still remove it.
+
+To switch a vault to compliance mode, set `changeable_for_days` on its `aws_backup_vault_lock_configuration` in `terraform/modules/backup_account_vault`, and Terraform replaces the lock.
+The lock can still be changed or removed for that many days.
+After that, nobody, including AWS, can remove the lock, change its limits or delete recovery points before they expire, and the vault can only be deleted once it is empty.
+This cannot be undone.
+
 ### Break-glass user
 
 The `production-backup-break-glass` IAM user gives console access to the account when Entra ID, and so AWS SSO, is unavailable.
