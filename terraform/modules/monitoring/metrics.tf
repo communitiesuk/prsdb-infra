@@ -280,7 +280,7 @@ resource "aws_cloudwatch_log_metric_filter" "ecs_task_failed_elb_health_checks" 
 }
 
 locals {
-  s3_backup_at_risk_metric_name = "s3-backup-at-risk-${var.environment_name}"
+  backup_at_risk_metric_name = "backup-at-risk-${var.environment_name}"
 }
 
 resource "aws_cloudwatch_log_metric_filter" "s3_backup_resources_deleted" {
@@ -297,7 +297,7 @@ resource "aws_cloudwatch_log_metric_filter" "s3_backup_resources_deleted" {
   EOT
 
   metric_transformation {
-    name      = local.s3_backup_at_risk_metric_name
+    name      = local.backup_at_risk_metric_name
     namespace = "LogMetrics"
     value     = "1"
   }
@@ -313,7 +313,7 @@ resource "aws_cloudwatch_log_metric_filter" "s3_backup_vault_key_disabled" {
   EOT
 
   metric_transformation {
-    name      = local.s3_backup_at_risk_metric_name
+    name      = local.backup_at_risk_metric_name
     namespace = "LogMetrics"
     value     = "1"
   }
@@ -329,7 +329,7 @@ resource "aws_cloudwatch_log_metric_filter" "s3_backup_vault_policy_changed" {
   EOT
 
   metric_transformation {
-    name      = local.s3_backup_at_risk_metric_name
+    name      = local.backup_at_risk_metric_name
     namespace = "LogMetrics"
     value     = "1"
   }
@@ -346,7 +346,7 @@ resource "aws_cloudwatch_log_metric_filter" "s3_backup_bucket_notifications_chan
   EOT
 
   metric_transformation {
-    name      = local.s3_backup_at_risk_metric_name
+    name      = local.backup_at_risk_metric_name
     namespace = "LogMetrics"
     value     = "1"
   }

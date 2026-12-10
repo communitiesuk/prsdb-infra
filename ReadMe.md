@@ -432,7 +432,7 @@ Changing `backup_retention_days` stops the current continuous backup and starts 
 Continuous backups need the bucket's Amazon EventBridge notifications to stay on; if they are turned off, backups stop without any job failing.
 Two alarms watch the backups:
 - `<environment>-backup-failure` (non-critical): a backup job failed or completed with issues, a copy to `eu-west-1` or the production backup account failed, or a continuous backup stopped
-- `s3-backup-at-risk-<environment>` (critical, pages the on-call developer in production): a backup vault, plan, selection or recovery point was deleted, a backup vault's access policy was changed or deleted, a backup vault KMS key was disabled or scheduled for deletion (except in NFT, where CloudTrail does not log KMS events), or the safe bucket's notification settings changed
+- `backup-at-risk-<environment>` (critical, pages the on-call developer in production): a backup vault, plan, selection or recovery point was deleted, a backup vault's access policy was changed or deleted, a backup vault KMS key was disabled or scheduled for deletion (except in NFT, where CloudTrail does not log KMS events), or the safe bucket's notification settings changed
 
 Terraform changes that delete a backup plan or selection, or change a backup vault's access policy or the bucket's notifications, also trigger these alarms once. Post in the Production Alarms chat before deploying such a change to production.
 
@@ -486,7 +486,7 @@ They use their own backup plan, `prsdb-database-backup-plan-production`, without
 
 NFT's database is encrypted with the AWS managed RDS key, which can't be shared with another account, so its snapshots can't be copied there.
 The snapshots are switched on by `database_arns` on the `backup` module, and the key policy by `cross_account_backup_account_id` on the `rds` module, in `terraform/<environment>/main.tf`.
-The `<environment>-backup-failure` alarm also covers the database's backup and copy jobs.
+The `<environment>-backup-failure` alarm also covers the database's backup and copy jobs, and the `backup-at-risk-<environment>` alarm the deletion of its backup plan, selection or recovery points.
 
 ## GuardDuty findings alarms
 
