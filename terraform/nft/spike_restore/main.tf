@@ -34,10 +34,10 @@ locals {
   account_id       = "448120078528"
   family           = "prsdb-nft-vpc-restore-spike-15m"
   bucket_arn       = "arn:aws:s3:::prsdb-seed-data-nft"
-  dump_key         = "spike-seeds/pdjb-554/37b60e306bccde27351d4c99212d96b055be8464b9f51a36b5be790bdf4e3981/seed-data.dump"
-  dump_sha256      = "37b60e306bccde27351d4c99212d96b055be8464b9f51a36b5be790bdf4e3981" # pragma: allowlist secret
-  dump_bytes       = "1640422975"
-  dump_version     = "fd.SfXu6ZPT3ciN463QlXhxW7K79EJp8"
+  dump_key         = "spike-seeds/pdjb-554/68c3b3e557183b82f2b1cb62fb138f1237eb385ee2b183036ec627c8a6d859af/seed-data.dump"
+  dump_sha256      = "68c3b3e557183b82f2b1cb62fb138f1237eb385ee2b183036ec627c8a6d859af" # pragma: allowlist secret
+  dump_bytes       = "1640429632"
+  dump_version     = "zv2WNRUtLyGKfdMKVPj97DbkEOV91zfo" # pragma: allowlist secret
   seed_kms_key_arn = "arn:aws:kms:eu-west-2:448120078528:key/945ffde8-b667-4da3-bfe1-ab53a3bf188c"
   normal_container = one(jsondecode(data.aws_ecs_task_definition.normal_restore.container_definitions))
   normal_environment = {
@@ -139,6 +139,7 @@ resource "aws_iam_role_policy" "spike_restore" {
 }
 
 resource "aws_ecs_task_definition" "spike_restore" {
+  skip_destroy             = true
   family                   = local.family
   cpu                      = data.aws_ecs_task_definition.normal_restore.cpu
   memory                   = data.aws_ecs_task_definition.normal_restore.memory

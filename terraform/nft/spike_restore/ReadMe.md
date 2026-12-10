@@ -24,3 +24,8 @@ performance workflow owner may launch the restore after its writer shutdown,
 schedule, queue and certificate checks. The task independently rechecks stopped
 services, scheduled tasks and database client sessions before any database write.
 Keep the normal dump and restore task pinned separately for recovery.
+
+Superseded spike revisions are retained for failed-run evidence. Seed releases
+use a new content-addressed key and exact version; existing object versions are
+never replaced or deleted. Only release a replacement when no restore or
+performance workflow is active.
