@@ -605,15 +605,22 @@ These alarms are critical, and go to a topic that emails the critical address an
 - `production-backup-break-glass-user-activity`: the break-glass user signed in or tried to sign in, or made an API call, or someone changed its credentials, for example by creating an access key or login profile
 - `production-backup-root-account-usage`: the root user was used
 - `production-backup-assume-role-with-saml`: someone signed in through AWS SSO, in the console or with `aws-vault`
-- `production-backup-backups-at-risk`: one of:
-  - someone tried to delete a backup vault or recovery point, shorten a recovery point's retention, or change a vault access policy or Vault Lock
-  - a KMS key was disabled or scheduled for deletion
-  - the account trail was stopped or changed
+- `production-backup-backups-at-risk`: someone tried to delete a backup vault or recovery point, shorten a recovery point's retention, or change a vault access policy or Vault Lock, or changed which events the account trail logs
+- `production-backup-kms-key-disabled`: a KMS key was disabled or scheduled for deletion
+- `production-backup-cloudtrail-config-changes`: a trail was created, changed, deleted, started or stopped
+- `production-backup-unauthorized-api-calls`: 3 or more unauthorized API calls in a minute, other than by Wiz's `WizAccess-Role` or AWS SSO users
+- `production-backup-iam-policy-changes`: an IAM policy was created, changed, attached, detached or deleted
+- `production-backup-organization-changes`: someone in the account changed the AWS organisation
+- `production-backup-s3-bucket-policy-changes`: an S3 bucket's policy, ACL, CORS, lifecycle or replication settings were changed
+- `production-backup-console-signin-failures`: a failed console sign-in, which can only be the break-glass user or root
 
-  Terraform changes to the vault access policies, the Vault Locks or the trail also raise it.
+The root user alarm, the alarms from `production-backup-kms-key-disabled` down and `production-backup-console-signin-without-mfa` below are the CIS benchmark alarms.
+They use the same patterns as `modules/monitoring`, or Wiz's where it has none.
+Terraform runs as `developer_role` in this account, so Terraform changes to the vault access policies, the Vault Locks, the trail, IAM policies or the trail's buckets also raise these alarms.
 
-`production-backup-copy-job-failure` is non-critical, and goes to a topic that emails the non-critical address.
-It covers copy jobs in this account that fail or partially fail, such as copies back to NFT or production for a restore.
+These alarms are non-critical, and go to a topic that emails the non-critical address:
+- `production-backup-copy-job-failure`: a copy job in this account failed or partially failed, such as a copy back to NFT or production for a restore
+- `production-backup-console-signin-without-mfa`: a console sign-in without MFA. AWS records every AWS SSO console sign-in this way, as the MFA happens in Entra ID, and those already page through `production-backup-assume-role-with-saml`
 
 The alarms only notify once their topics have subscriptions, which Terraform creates from these environment variables:
 - `TF_VAR_critical_alarm_email_address`: emails critical alarms

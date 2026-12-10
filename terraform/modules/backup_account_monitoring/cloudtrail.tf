@@ -7,6 +7,7 @@ resource "aws_cloudtrail" "main" {
   cloud_watch_logs_group_arn    = "${module.cloudtrail_log_group.log_group_arn}:*"
   cloud_watch_logs_role_arn     = aws_iam_role.cloudtrail_cloudwatch.arn
   enable_log_file_validation    = true
+  enable_logging                = true
 
   advanced_event_selector {
     name = "Log management events"

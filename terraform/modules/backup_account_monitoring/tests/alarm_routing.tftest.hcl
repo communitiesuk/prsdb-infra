@@ -78,9 +78,16 @@ run "paging_alarms_use_the_critical_topic" {
         aws_cloudwatch_metric_alarm.root_account_usage,
         aws_cloudwatch_metric_alarm.assume_role_with_saml,
         aws_cloudwatch_metric_alarm.backups_at_risk,
+        aws_cloudwatch_metric_alarm.kms_key_disabled,
+        aws_cloudwatch_metric_alarm.cloudtrail_config_changes,
+        aws_cloudwatch_metric_alarm.unauthorized_api_calls,
+        aws_cloudwatch_metric_alarm.iam_policy_changes,
+        aws_cloudwatch_metric_alarm.organization_changes,
+        aws_cloudwatch_metric_alarm.s3_bucket_policy_changes,
+        aws_cloudwatch_metric_alarm.console_signin_failures,
       ] : alarm.alarm_actions == toset(["arn:aws:sns:eu-west-2:123456789012:critical"])
     ])
-    error_message = "Break-glass, root, SSO and backups at risk alarms must page via the critical topic."
+    error_message = "Break-glass, root, SSO, backups at risk and the CIS CloudTrail alarms must page via the critical topic, as in modules/monitoring."
   }
 }
 
@@ -90,6 +97,15 @@ run "copy_job_failure_uses_the_non_critical_topic" {
   assert {
     condition     = aws_cloudwatch_metric_alarm.copy_job_failure.alarm_actions == toset(["arn:aws:sns:eu-west-2:123456789012:non-critical"])
     error_message = "Copy job failures happen during a restore someone is watching, so must not page."
+  }
+}
+
+run "console_signin_without_mfa_uses_the_non_critical_topic" {
+  command = apply
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.console_signin_without_mfa.alarm_actions == toset(["arn:aws:sns:eu-west-2:123456789012:non-critical"])
+    error_message = "Every SSO console sign-in has no MFA in CloudTrail and already pages through the SSO alarm, so this alarm must not page as well."
   }
 }
 
@@ -103,6 +119,14 @@ run "every_alarm_resolves_through_its_alarm_topic" {
         aws_cloudwatch_metric_alarm.root_account_usage,
         aws_cloudwatch_metric_alarm.assume_role_with_saml,
         aws_cloudwatch_metric_alarm.backups_at_risk,
+        aws_cloudwatch_metric_alarm.kms_key_disabled,
+        aws_cloudwatch_metric_alarm.cloudtrail_config_changes,
+        aws_cloudwatch_metric_alarm.unauthorized_api_calls,
+        aws_cloudwatch_metric_alarm.iam_policy_changes,
+        aws_cloudwatch_metric_alarm.organization_changes,
+        aws_cloudwatch_metric_alarm.s3_bucket_policy_changes,
+        aws_cloudwatch_metric_alarm.console_signin_failures,
+        aws_cloudwatch_metric_alarm.console_signin_without_mfa,
         aws_cloudwatch_metric_alarm.copy_job_failure,
       ] : length(alarm.alarm_actions) > 0 && alarm.ok_actions == alarm.alarm_actions
     ])
