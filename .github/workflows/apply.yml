@@ -63,6 +63,7 @@ jobs:
     needs: validate-target-environment
     runs-on: ubuntu-latest
     concurrency: tfstate-${{ inputs.environment }}
+    environment: ${{ inputs.environment }}
     outputs:
       plan: ${{ steps.plan.outputs.stdout }}
       plan-exit-code: ${{ steps.plan.outputs.exitcode }}
