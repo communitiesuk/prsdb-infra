@@ -227,6 +227,10 @@ locals {
       value = data.aws_ssm_parameter.gratis_period_end_date.value
     },
     {
+      name  = "GDS_START_PAGE_URL"
+      value = data.aws_ssm_parameter.gds_start_page_url.value
+    },
+    {
       name  = "BPL_JVM_LOADED_CLASS_COUNT"
       value = "40000"
     },

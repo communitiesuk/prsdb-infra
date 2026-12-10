@@ -217,6 +217,10 @@ data "aws_ssm_parameter" "gratis_period_end_date" {
   name = "${local.environment_name}-prsdb-gov-uk-pay-gratis-period-end-date"
 }
 
+data "aws_ssm_parameter" "gds_start_page_url" {
+  name = "${local.environment_name}-prsdb-gds-start-page-url"
+}
+
 data "aws_ssm_parameter" "gov_uk_pay_manual_intervention_email_address" {
   name = "${local.environment_name}-prsdb-gov-uk-pay-manual-intervention-email-address"
 }
