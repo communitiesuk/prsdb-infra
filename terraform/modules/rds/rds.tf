@@ -19,6 +19,7 @@ resource "aws_db_instance" "main" {
   port                            = var.database_port
   publicly_accessible             = false
   storage_encrypted               = true
+  kms_key_id                      = one(aws_kms_key.database[*].arn)
   storage_type                    = "gp3"
   username                        = "postgres"
   enabled_cloudwatch_logs_exports = ["postgresql", "upgrade"]

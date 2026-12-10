@@ -79,3 +79,8 @@ variable "cross_region_backup_replication_enabled" {
   type        = bool
   description = "Whether to replicate automated backups to eu-west-1 for cross-region point in time recovery"
 }
+
+variable "customer_managed_kms_key_enabled" {
+  type        = bool
+  description = "Whether to encrypt the database with a customer managed KMS key, which cross-account copies of its backups need. Changing this replaces the database"
+}

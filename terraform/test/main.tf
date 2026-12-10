@@ -224,6 +224,7 @@ module "database" {
   webapp_task_execution_role_name         = module.ecr.webapp_ecs_task_role_name
   bastion_group_id                        = module.bastion.security_group_id
   cross_region_backup_replication_enabled = true
+  customer_managed_kms_key_enabled        = false
 }
 
 module "redis" {
