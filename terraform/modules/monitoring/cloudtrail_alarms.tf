@@ -13,6 +13,29 @@ resource "aws_cloudwatch_metric_alarm" "assume_role_with_saml" {
   alarm_actions = [
     aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
+  ok_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
+}
+
+resource "aws_cloudwatch_metric_alarm" "root_account_usage" {
+  alarm_name          = "${var.environment_name}-root-account-usage"
+  alarm_description   = "The root user has been used"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  metric_name         = aws_cloudwatch_log_metric_filter.root_account_usage.name
+  namespace           = "LogMetrics"
+  evaluation_periods  = 1
+  period              = 60
+  threshold           = 1
+  statistic           = "Sum"
+
+  alarm_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
+  ok_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "unauthorized_api_calls" {
@@ -28,6 +51,9 @@ resource "aws_cloudwatch_metric_alarm" "unauthorized_api_calls" {
   statistic           = "Sum"
 
   alarm_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
+  ok_actions = [
     aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
 }
@@ -47,6 +73,9 @@ resource "aws_cloudwatch_metric_alarm" "iam_policy_changes" {
   alarm_actions = [
     aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
+  ok_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "cloudtrail_config_changes" {
@@ -62,6 +91,9 @@ resource "aws_cloudwatch_metric_alarm" "cloudtrail_config_changes" {
   statistic           = "Sum"
 
   alarm_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
+  ok_actions = [
     aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
 }
@@ -81,6 +113,9 @@ resource "aws_cloudwatch_metric_alarm" "s3_bucket_policy_changes" {
   alarm_actions = [
     aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
+  ok_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "network_gateway_changes" {
@@ -96,6 +131,9 @@ resource "aws_cloudwatch_metric_alarm" "network_gateway_changes" {
   statistic           = "Sum"
 
   alarm_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
+  ok_actions = [
     aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
 }
@@ -115,6 +153,9 @@ resource "aws_cloudwatch_metric_alarm" "route_tables_changes" {
   alarm_actions = [
     aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
+  ok_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "vpc_changes" {
@@ -130,6 +171,9 @@ resource "aws_cloudwatch_metric_alarm" "vpc_changes" {
   statistic           = "Sum"
 
   alarm_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
+  ok_actions = [
     aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
 }
@@ -149,6 +193,9 @@ resource "aws_cloudwatch_metric_alarm" "organization_changes" {
   alarm_actions = [
     aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
+  ok_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "rds_backup_replication_at_risk" {
@@ -164,7 +211,10 @@ resource "aws_cloudwatch_metric_alarm" "rds_backup_replication_at_risk" {
   statistic           = "Sum"
 
   alarm_actions = [
-    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
+  ok_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
 }
 
@@ -181,6 +231,9 @@ resource "aws_cloudwatch_metric_alarm" "s3_backup_at_risk" {
   statistic           = "Sum"
 
   alarm_actions = [
-    aws_sns_topic.non_critical_alarm_sns_topic.arn,
+    aws_sns_topic.critical_alarm_sns_topic.arn,
+  ]
+  ok_actions = [
+    aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
 }

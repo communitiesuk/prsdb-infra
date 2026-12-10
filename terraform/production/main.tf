@@ -38,13 +38,18 @@ locals {
   database_port    = 5432
   redis_port       = 6379
 
-  app_host                  = "register-rental-property.communities.gov.uk"
+  app_host                  = "register-your-rental-property.service.gov.uk"
   search_landlord_host      = "check-rental-property-or-landlord.communities.gov.uk"
-  load_balancer_domain_name = "lb.register-rental-property.communities.gov.uk"
+  load_balancer_domain_name = "lb.register-your-rental-property.service.gov.uk"
 
   cloudwatch_log_expiration_days = 365
   database_allocated_storage     = 100
   database_max_allocated_storage = 500
+
+  # Default max_connections for the instance class, found by running SHOW max_connections on the database
+  # (see "Connecting to the database" in the ReadMe). Only used for alarm thresholds; this doesn't set max_connections
+  # on the database. If the max connections alarm triggers, worth double checking that this value is still close to reality.
+  database_estimated_max_connections = 3442
 
   scheduled_tasks = jsondecode(file("${path.module}/scheduled_tasks.json"))
 
@@ -63,7 +68,22 @@ locals {
     # XBP
     "81.128.224.18/32",
   ]
-  ip_allowlist = var.ip_restrictions_on ? local.council_ip_allowlist : []
+  # Sentry uptime monitoring (https://sentry.io/api/0/uptime-ips/). Not added to the council allowlist.
+  sentry_uptime_ips = [
+    "34.123.33.225/32",
+    "34.41.121.171/32",
+    "34.169.179.115/32",
+    "35.237.134.233/32",
+    "34.85.249.57/32",
+    "34.159.197.47/32",
+    "35.242.231.10/32",
+    "34.107.93.3/32",
+    "35.204.169.245/32",
+    "35.230.15.29/32",
+    "35.196.182.243/32",
+    "35.245.72.176/32",
+  ]
+  ip_allowlist = var.ip_restrictions_on ? concat(local.council_ip_allowlist, local.sentry_uptime_ips) : []
   detectify_ips = [
     "52.17.9.21/32",
     "52.17.98.131/32",
@@ -119,6 +139,7 @@ module "frontdoor" {
   cloudwatch_log_expiration_days = local.cloudwatch_log_expiration_days
   use_aws_shield_advanced        = true
   maintenance_mode_on            = var.maintenance_mode_on
+  external_health_check_host     = local.app_host
 }
 
 module "certificates" {
@@ -132,9 +153,6 @@ module "certificates" {
   load_balancer_domain_name = local.load_balancer_domain_name
   cloudfront_additional_names = [
     local.search_landlord_host,
-  ]
-  load_balancer_additional_names = [
-    "lb.check-rental-property-or-landlord.communities.gov.uk",
   ]
 }
 
@@ -209,12 +227,14 @@ module "database" {
   max_allocated_storage                   = local.database_max_allocated_storage
   backup_retention_period                 = 35
   db_subnet_group_name                    = module.networking.db_subnet_group_name
-  instance_class                          = "db.m8g.2xlarge"
+  instance_class                          = "db.m8g.2xlarge" # If you change this, update local.database_estimated_max_connections
   multi_az                                = local.multi_az
   vpc_id                                  = module.networking.vpc.id
   webapp_task_execution_role_name         = module.ecr.webapp_ecs_task_role_name
   bastion_group_id                        = module.bastion.security_group_id
   cross_region_backup_replication_enabled = true
+  customer_managed_kms_key_enabled        = true
+  cross_account_backup_account_id         = "874783665258"
 }
 
 module "redis" {
@@ -259,7 +279,6 @@ module "file_upload" {
   webapp_task_execution_role_name  = module.ecr.webapp_ecs_task_role_name
   async_worker_ecs_task_role_name  = module.ecr.async_worker_ecs_task_role_name
   non_critical_alarm_sns_topic_arn = one(module.monitoring[*].non_critical_alarm_sns_topic_arn)
-  critical_alarm_sns_topic_arn     = one(module.monitoring[*].critical_alarm_sns_topic_arn)
 }
 
 module "backup" {
@@ -276,6 +295,11 @@ module "backup" {
   point_in_time_recovery_enabled   = true
   cross_region_copy_enabled        = true
   non_critical_alarm_sns_topic_arn = var.task_definition_created ? module.monitoring[0].non_critical_alarm_sns_topic_arn : null
+  cross_account_copy = {
+    backup_account_id = "874783665258"
+    retention_days    = 90
+  }
+  database_arns = [module.database.database_arn]
 }
 
 module "monitoring" {
@@ -292,23 +316,29 @@ module "monitoring" {
   cloudwatch_log_expiration_days          = local.cloudwatch_log_expiration_days
   critical_alarm_email_address            = var.critical_alarm_email_address
   non_critical_alarm_email_address        = var.non_critical_alarm_email_address
+  rootly_webhook_url                      = var.rootly_webhook_url
   alb_name                                = module.frontdoor.load_balancer.name
+  cloudfront_distribution_id              = module.frontdoor.cloudfront_distribution_id
   alb_arn_suffix                          = module.frontdoor.load_balancer.arn_suffix
   alb_target_group_arn_suffix             = module.frontdoor.load_balancer.target_group_arn_suffix
   ecs_cluster_name                        = var.task_definition_created ? module.ecs_service[0].ecs_cluster_name : ""
   ecs_service_name                        = var.task_definition_created ? module.ecs_service[0].ecs_service_name : ""
   webapp_scaling_min_capacity             = 2
   webapp_scaling_max_capacity             = local.webapp_scaling_max_capacity
+  webapp_scaling_cpu_target               = local.webapp_scaling_cpu_target
   elasticache_cluster_ids                 = toset(module.redis.redis_cluster_ids)
   database_allocated_storage              = local.database_allocated_storage
   database_max_allocated_storage          = local.database_max_allocated_storage
   database_identifier                     = module.database.database_identifier
+  database_estimated_max_connections      = local.database_estimated_max_connections
   backup_replication_kms_key_arn          = module.database.backup_replication_kms_key_arn
   webapp_ecs_task_role_name               = module.ecr.webapp_ecs_task_role_name
   enable_kms_cloudtrail_events            = var.enable_kms_cloudtrail_events
   backup_vault_kms_key_arns               = var.task_definition_created ? module.backup[0].backup_vault_kms_key_arns : []
   backup_role_arn                         = var.task_definition_created ? module.backup[0].backup_role_arn : ""
   backed_up_s3_bucket_names               = var.task_definition_created ? [module.file_upload[0].safe_bucket_name] : []
+  create_us_east_1_critical_alarm_topic   = true
+  external_health_check                   = module.frontdoor.external_health_check
 }
 
 module "email_queue" {
@@ -318,7 +348,6 @@ module "email_queue" {
   webapp_ecs_task_role_name        = module.ecr.webapp_ecs_task_role_name
   async_worker_ecs_task_role_name  = module.ecr.async_worker_ecs_task_role_name
   non_critical_alarm_sns_topic_arn = one(module.monitoring[*].non_critical_alarm_sns_topic_arn)
-  critical_alarm_sns_topic_arn     = one(module.monitoring[*].critical_alarm_sns_topic_arn)
 }
 
 module "scheduled_tasks" {
