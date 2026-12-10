@@ -22,11 +22,13 @@ variables {
   ecs_cluster_name                   = "integration-app"
   ecs_service_name                   = "integration-app"
   database_identifier                = "integration-db"
+  database_estimated_max_connections = 190
   database_allocated_storage         = 20
   backup_replication_kms_key_arn     = "arn:aws:kms:eu-west-1:123456789012:key/12345678-1234-1234-1234-123456789012"
   elasticache_cluster_ids            = ["legacy-001"]
   elasticache_serverless_cache_names = ["integration-prsdb-cache"]
   alb_name                           = "integration"
+  cloudfront_distribution_id         = "test-distribution-id"
   alb_arn_suffix                     = "app/integration/1234567890123456"
   alb_target_group_arn_suffix        = "targetgroup/integration/1234567890123456"
   webapp_ecs_task_role_name          = "integration-webapp"

@@ -15,6 +15,7 @@ permissions:
 env:
   TF_VAR_critical_alarm_email_address: ${{ secrets.CRITICAL_ALARMS_EMAIL }}
   TF_VAR_non_critical_alarm_email_address: ${{ secrets.NON_CRITICAL_ALARMS_EMAIL }}
+  TF_VAR_rootly_webhook_url: ${{ secrets.ROOTLY_WEBHOOK_URL }}
 
 jobs:
   validate-target-environment:
@@ -66,6 +67,22 @@ jobs:
 
       - name: Terraform validate ${{ inputs.environment }} backend folder
         working-directory: terraform/${{ inputs.environment }}/backend
+        run: terraform validate
+
+      - name: Terraform init production-backup folder
+        working-directory: terraform/production-backup
+        run: terraform init -backend=false
+
+      - name: Terraform validate production-backup folder
+        working-directory: terraform/production-backup
+        run: terraform validate
+
+      - name: Terraform init production-backup backend folder
+        working-directory: terraform/production-backup/backend
+        run: terraform init -backend=false
+
+      - name: Terraform validate production-backup backend folder
+        working-directory: terraform/production-backup/backend
         run: terraform validate
 
   tflint:
@@ -156,6 +173,7 @@ jobs:
     env:
       TF_VAR_critical_alarm_email_address: ''
       TF_VAR_non_critical_alarm_email_address: ''
+      TF_VAR_rootly_webhook_url: ''
     permissions:
       contents: read
     steps:

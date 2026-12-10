@@ -58,6 +58,16 @@ variable "non_critical_alarm_email_address" {
   sensitive   = true
 }
 
+variable "rootly_webhook_url" {
+  description = "Webhook URL of the Rootly CloudWatch alert source that pages on-call"
+  type        = string
+  sensitive   = true
+  validation {
+    condition     = length(var.rootly_webhook_url) > 0
+    error_message = "Set the ROOTLY_WEBHOOK_URL production environment secret, so alarms page on-call."
+  }
+}
+
 variable "ip_restrictions_on" {
   description = "Enable IP restrictions for the web application"
   type        = bool

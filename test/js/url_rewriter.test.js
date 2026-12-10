@@ -485,181 +485,192 @@ describe('url_rewriter', () => {
         });
     });
 
-    describe('for the register-rental-property domain', () => {
+    describe('for the register-your-rental-property domain', () => {
         it('inserts /landlord into the dashboard URL', () => {
             // given
-            const event = createRequestEvent(registerRentalPropertyHost, '/dashboard');
+            const event = createRequestEvent(registerYourRentalPropertyHost, '/dashboard');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-rental-property.communities.gov.uk/landlord/dashboard');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/landlord/dashboard');
         });
 
         it('returns the original url if the first path segment after the domain is already /landlord', () => {
             // given
-            const event = createRequestEvent(registerRentalPropertyHost, '/landlord/dashboard');
+            const event = createRequestEvent(registerYourRentalPropertyHost, '/landlord/dashboard');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-rental-property.communities.gov.uk/landlord/dashboard');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/landlord/dashboard');
         });
 
         it('inserts /landlord into a URL which has a /landlord segment, but not as the first path segment', () => {
             // given
-            const event = createRequestEvent(registerRentalPropertyHost, '/dashboard/landlord');
+            const event = createRequestEvent(registerYourRentalPropertyHost, '/dashboard/landlord');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-rental-property.communities.gov.uk/landlord/dashboard/landlord');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/landlord/dashboard/landlord');
         })
 
         it('inserts /landlord into a URL where the first path segment is /local-council', () => {
             // given
-            const event = createRequestEvent(registerRentalPropertyHost, '/local-council/dashboard');
+            const event = createRequestEvent(registerYourRentalPropertyHost, '/local-council/dashboard');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-rental-property.communities.gov.uk/landlord/local-council/dashboard');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/landlord/local-council/dashboard');
         });
 
         it('returns the original url for the /signout endpoint', () => {
             // given
-            const event = createRequestEvent(registerRentalPropertyHost, '/signout');
+            const event = createRequestEvent(registerYourRentalPropertyHost, '/signout');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-rental-property.communities.gov.uk/signout');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/signout');
         });
 
         it('returns the original url for the /confirm-sign-out endpoint', () => {
             // given
-            const event = createRequestEvent(registerRentalPropertyHost, '/confirm-sign-out');
+            const event = createRequestEvent(registerYourRentalPropertyHost, '/confirm-sign-out');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-rental-property.communities.gov.uk/confirm-sign-out');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/confirm-sign-out');
         });
 
         it('returns the original url for the /error/* endpoint', () => {
             // given
-            const event = createRequestEvent(registerRentalPropertyHost, '/error/some-error');
+            const event = createRequestEvent(registerYourRentalPropertyHost, '/error/some-error');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-rental-property.communities.gov.uk/error/some-error');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/error/some-error');
         });
 
         it('returns the original url for the /assets endpoint', () => {
             // given
-            const event = createRequestEvent(registerRentalPropertyHost, '/assets');
+            const event = createRequestEvent(registerYourRentalPropertyHost, '/assets');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-rental-property.communities.gov.uk/assets');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/assets');
         });
 
         it('returns the original url for the /id-verification endpoint', () => {
             // given
-            const event = createRequestEvent(registerRentalPropertyHost, '/id-verification');
+            const event = createRequestEvent(registerYourRentalPropertyHost, '/id-verification');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-rental-property.communities.gov.uk/id-verification');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/id-verification');
         });
 
         it('returns the original url for the /logout endpoint', () => {
             // given
-            const event = createRequestEvent(registerRentalPropertyHost, '/logout');
+            const event = createRequestEvent(registerYourRentalPropertyHost, '/logout');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-rental-property.communities.gov.uk/logout');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/logout');
         });
 
         it('returns the original url for the /oauth2 endpoint', () => {
             // given
-            const event = createRequestEvent(registerRentalPropertyHost, '/oauth2');
+            const event = createRequestEvent(registerYourRentalPropertyHost, '/oauth2');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-rental-property.communities.gov.uk/oauth2');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/oauth2');
         });
 
         it('returns the original url for the /healthcheck endpoint', () => {
             // given
-            const event = createRequestEvent(registerRentalPropertyHost, '/healthcheck');
+            const event = createRequestEvent(registerYourRentalPropertyHost, '/healthcheck');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-rental-property.communities.gov.uk/healthcheck');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/healthcheck');
         });
 
         it('returns the original url for the /cookies endpoint', () => {
             // given
-            const event = createRequestEvent(registerRentalPropertyHost, '/cookies');
+            const event = createRequestEvent(registerYourRentalPropertyHost, '/cookies');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-rental-property.communities.gov.uk/cookies');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/cookies');
+        });
+
+        it('returns the original url for the /accessibility-statement endpoint', () => {
+            // given
+            const event = createRequestEvent(registerYourRentalPropertyHost, '/accessibility-statement');
+
+            // when
+            const new_event = url_rewriter(event);
+
+            // then
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/accessibility-statement');
         });
 
         it('returns the original url for the /maintenance endpoint', () => {
             // given
-            const event = createRequestEvent(registerRentalPropertyHost, '/maintenance');
+            const event = createRequestEvent(registerYourRentalPropertyHost, '/maintenance');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-rental-property.communities.gov.uk/maintenance');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/maintenance');
         });
 
         it('returns the original url for the /.well-known endpoint', () => {
             // given
-            const event = createRequestEvent(registerRentalPropertyHost, '/.well-known/security.txt');
+            const event = createRequestEvent(registerYourRentalPropertyHost, '/.well-known/security.txt');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-rental-property.communities.gov.uk/.well-known/security.txt');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/.well-known/security.txt');
         });
 
         it('returns the original url for the /login endpoint', () => {
             // given
-            const event = createRequestEvent(registerRentalPropertyHost, '/login/oauth2/code/one-login');
+            const event = createRequestEvent(registerYourRentalPropertyHost, '/login/oauth2/code/one-login');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-rental-property.communities.gov.uk/login/oauth2/code/one-login');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/login/oauth2/code/one-login');
         });
     });
 
@@ -807,6 +818,17 @@ describe('url_rewriter', () => {
             expect(new_event.headers.host.value + new_event.uri).toBe('https://check-rental-property-or-landlord.communities.gov.uk/cookies');
         });
 
+        it('returns the original url for the /accessibility-statement endpoint', () => {
+            // given
+            const event = createRequestEvent(checkRentalPropertyOrLandlordHost, '/accessibility-statement');
+
+            // when
+            const new_event = url_rewriter(event);
+
+            // then
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://check-rental-property-or-landlord.communities.gov.uk/accessibility-statement');
+        });
+
         it('returns the original url for the /maintenance endpoint', () => {
             // given
             const event = createRequestEvent(checkRentalPropertyOrLandlordHost, '/maintenance');
@@ -881,5 +903,5 @@ function createRequestEvent(host, endpoint) {
 
 const registerHomeToRentHost = 'https://register-home-to-rent.communities.gov.uk';
 const searchLandlordHomeInformationHost = 'https://search-landlord-home-information.communities.gov.uk';
-const registerRentalPropertyHost = 'https://register-rental-property.communities.gov.uk';
+const registerYourRentalPropertyHost = 'https://register-your-rental-property.service.gov.uk';
 const checkRentalPropertyOrLandlordHost = 'https://check-rental-property-or-landlord.communities.gov.uk';
