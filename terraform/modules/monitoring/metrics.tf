@@ -283,9 +283,9 @@ locals {
   backup_at_risk_metric_name = "backup-at-risk-${var.environment_name}"
 }
 
-resource "aws_cloudwatch_log_metric_filter" "s3_backup_resources_deleted" {
+resource "aws_cloudwatch_log_metric_filter" "backup_resources_deleted" {
   log_group_name = module.cloudtrail_cloudwatch_group.name
-  name           = "s3-backup-resources-deleted-${var.environment_name}"
+  name           = "backup-resources-deleted-${var.environment_name}"
   pattern        = <<EOT
     {($.eventSource = "backup.amazonaws.com") &&
      ($.eventType = "AwsApiCall") &&
@@ -303,9 +303,9 @@ resource "aws_cloudwatch_log_metric_filter" "s3_backup_resources_deleted" {
   }
 }
 
-resource "aws_cloudwatch_log_metric_filter" "s3_backup_vault_key_disabled" {
+resource "aws_cloudwatch_log_metric_filter" "backup_vault_key_disabled" {
   log_group_name = module.cloudtrail_cloudwatch_group.name
-  name           = "s3-backup-vault-key-disabled-${var.environment_name}"
+  name           = "backup-vault-key-disabled-${var.environment_name}"
   pattern        = <<EOT
     {(($.eventName = DisableKey) ||
       ($.eventName = ScheduleKeyDeletion)) &&
@@ -319,9 +319,9 @@ resource "aws_cloudwatch_log_metric_filter" "s3_backup_vault_key_disabled" {
   }
 }
 
-resource "aws_cloudwatch_log_metric_filter" "s3_backup_vault_policy_changed" {
+resource "aws_cloudwatch_log_metric_filter" "backup_vault_policy_changed" {
   log_group_name = module.cloudtrail_cloudwatch_group.name
-  name           = "s3-backup-vault-policy-changed-${var.environment_name}"
+  name           = "backup-vault-policy-changed-${var.environment_name}"
   pattern        = <<EOT
     {($.eventSource = "backup.amazonaws.com") &&
      (($.eventName = "PutBackupVaultAccessPolicy") ||
@@ -333,6 +333,21 @@ resource "aws_cloudwatch_log_metric_filter" "s3_backup_vault_policy_changed" {
     namespace = "LogMetrics"
     value     = "1"
   }
+}
+
+moved {
+  from = aws_cloudwatch_log_metric_filter.s3_backup_resources_deleted
+  to   = aws_cloudwatch_log_metric_filter.backup_resources_deleted
+}
+
+moved {
+  from = aws_cloudwatch_log_metric_filter.s3_backup_vault_key_disabled
+  to   = aws_cloudwatch_log_metric_filter.backup_vault_key_disabled
+}
+
+moved {
+  from = aws_cloudwatch_log_metric_filter.s3_backup_vault_policy_changed
+  to   = aws_cloudwatch_log_metric_filter.backup_vault_policy_changed
 }
 
 resource "aws_cloudwatch_log_metric_filter" "s3_backup_bucket_notifications_changed" {
