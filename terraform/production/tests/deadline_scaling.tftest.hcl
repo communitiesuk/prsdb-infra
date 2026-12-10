@@ -35,24 +35,24 @@ run "deadline_windows" {
 
   assert {
     condition = local.deadline_scaling_actions == {
-      west_midlands-raise          = { date = "2027-03-13", time = "07:00:00", min_capacity = 6 }
-      west_midlands-restore        = { date = "2027-03-15", time = "01:00:00", min_capacity = 2 }
-      east_of_england-raise        = { date = "2027-04-13", time = "07:00:00", min_capacity = 6 }
-      east_of_england-restore      = { date = "2027-04-15", time = "01:00:00", min_capacity = 2 }
-      east_midlands-raise          = { date = "2027-05-13", time = "07:00:00", min_capacity = 6 }
-      east_midlands-restore        = { date = "2027-05-15", time = "01:00:00", min_capacity = 2 }
-      south_east-raise             = { date = "2027-06-13", time = "07:00:00", min_capacity = 6 }
-      south_east-restore           = { date = "2027-06-15", time = "01:00:00", min_capacity = 2 }
-      yorkshire_and_humber-raise   = { date = "2027-07-13", time = "07:00:00", min_capacity = 6 }
-      yorkshire_and_humber-restore = { date = "2027-07-15", time = "01:00:00", min_capacity = 2 }
-      north_west-raise             = { date = "2027-08-13", time = "07:00:00", min_capacity = 6 }
-      north_west-restore           = { date = "2027-08-15", time = "01:00:00", min_capacity = 2 }
-      north_east-raise             = { date = "2027-09-13", time = "07:00:00", min_capacity = 6 }
-      north_east-restore           = { date = "2027-09-15", time = "01:00:00", min_capacity = 2 }
-      london-raise                 = { date = "2027-10-13", time = "07:00:00", min_capacity = 6 }
-      london-restore               = { date = "2027-10-15", time = "01:00:00", min_capacity = 2 }
-      south_west-raise             = { date = "2027-11-13", time = "07:00:00", min_capacity = 6 }
-      south_west-restore           = { date = "2027-11-15", time = "01:00:00", min_capacity = 2 }
+      west_midlands-raise          = { date = "2027-03-12", time = "07:00:00", min_capacity = 6 }
+      west_midlands-restore        = { date = "2027-03-16", time = "01:00:00", min_capacity = 2 }
+      east_of_england-raise        = { date = "2027-04-12", time = "07:00:00", min_capacity = 6 }
+      east_of_england-restore      = { date = "2027-04-16", time = "01:00:00", min_capacity = 2 }
+      east_midlands-raise          = { date = "2027-05-12", time = "07:00:00", min_capacity = 6 }
+      east_midlands-restore        = { date = "2027-05-16", time = "01:00:00", min_capacity = 2 }
+      south_east-raise             = { date = "2027-06-12", time = "07:00:00", min_capacity = 6 }
+      south_east-restore           = { date = "2027-06-16", time = "01:00:00", min_capacity = 2 }
+      yorkshire_and_humber-raise   = { date = "2027-07-12", time = "07:00:00", min_capacity = 6 }
+      yorkshire_and_humber-restore = { date = "2027-07-16", time = "01:00:00", min_capacity = 2 }
+      north_west-raise             = { date = "2027-08-12", time = "07:00:00", min_capacity = 6 }
+      north_west-restore           = { date = "2027-08-16", time = "01:00:00", min_capacity = 2 }
+      north_east-raise             = { date = "2027-09-12", time = "07:00:00", min_capacity = 6 }
+      north_east-restore           = { date = "2027-09-16", time = "01:00:00", min_capacity = 2 }
+      london-raise                 = { date = "2027-10-12", time = "07:00:00", min_capacity = 6 }
+      london-restore               = { date = "2027-10-16", time = "01:00:00", min_capacity = 2 }
+      south_west-raise             = { date = "2027-11-12", time = "07:00:00", min_capacity = 6 }
+      south_west-restore           = { date = "2027-11-16", time = "01:00:00", min_capacity = 2 }
     }
 
     error_message = "Each registration deadline must have the correct raise and restore window."
@@ -77,14 +77,29 @@ run "scheduled_actions" {
   }
 
   assert {
-    condition = length(aws_appautoscaling_scheduled_action.deadline) == 18 && alltrue([
-      for key, action in aws_appautoscaling_scheduled_action.deadline :
-      action.timezone == "Europe/London" &&
-      action.schedule == "at(${local.deadline_scaling_actions[key].date}T${local.deadline_scaling_actions[key].time})" &&
-      tonumber(action.scalable_target_action[0].min_capacity) == local.deadline_scaling_actions[key].min_capacity &&
-      tonumber(action.scalable_target_action[0].max_capacity) == 15
+    condition = length(aws_appautoscaling_scheduled_action.deadline) == 20 && alltrue([
+      for key, expected in local.deadline_scaling_actions :
+      aws_appautoscaling_scheduled_action.deadline[key].timezone == "Europe/London" &&
+      aws_appautoscaling_scheduled_action.deadline[key].schedule == "at(${expected.date}T${expected.time})" &&
+      tonumber(aws_appautoscaling_scheduled_action.deadline[key].scalable_target_action[0].min_capacity) == expected.min_capacity &&
+      tonumber(aws_appautoscaling_scheduled_action.deadline[key].scalable_target_action[0].max_capacity) == 15
     ])
-    error_message = "Each deadline must create a one-time London action with the expected capacity."
+    error_message = "Each regional deadline must create a one-time London action with the expected capacity."
+  }
+
+  assert {
+    condition = try(
+      aws_appautoscaling_scheduled_action.deadline["go-live-raise"].schedule == "at(2026-12-15T07:00:00)" &&
+      aws_appautoscaling_scheduled_action.deadline["go-live-raise"].timezone == "Europe/London" &&
+      tonumber(aws_appautoscaling_scheduled_action.deadline["go-live-raise"].scalable_target_action[0].min_capacity) == 6 &&
+      tonumber(aws_appautoscaling_scheduled_action.deadline["go-live-raise"].scalable_target_action[0].max_capacity) == 15 &&
+      aws_appautoscaling_scheduled_action.deadline["go-live-restore"].schedule == "at(2026-12-23T01:00:00)" &&
+      aws_appautoscaling_scheduled_action.deadline["go-live-restore"].timezone == "Europe/London" &&
+      tonumber(aws_appautoscaling_scheduled_action.deadline["go-live-restore"].scalable_target_action[0].min_capacity) == 2 &&
+      tonumber(aws_appautoscaling_scheduled_action.deadline["go-live-restore"].scalable_target_action[0].max_capacity) == 15,
+      false
+    )
+    error_message = "The national go-live window must set the expected capacity in Europe/London."
   }
 
   assert {
@@ -116,9 +131,9 @@ run "configured_deadlines" {
   }
 
   assert {
-    condition = (length(aws_appautoscaling_scheduled_action.deadline) == 2 &&
-      aws_appautoscaling_scheduled_action.deadline["custom_region-raise"].schedule == "at(2028-01-13T07:00:00)" &&
-    aws_appautoscaling_scheduled_action.deadline["custom_region-restore"].schedule == "at(2028-01-15T01:00:00)")
+    condition = (length(aws_appautoscaling_scheduled_action.deadline) == 4 &&
+      aws_appautoscaling_scheduled_action.deadline["custom_region-raise"].schedule == "at(2028-01-12T07:00:00)" &&
+    aws_appautoscaling_scheduled_action.deadline["custom_region-restore"].schedule == "at(2028-01-16T01:00:00)")
     error_message = "Custom regional deadlines must generate their own paired one-time actions."
   }
 }
