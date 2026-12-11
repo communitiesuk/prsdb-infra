@@ -140,6 +140,17 @@ schedules before any NFT operation. The workflow checks do not prevent a new
 operation after a failed run ends. See the webapp performance-test recovery
 instructions; do not remove Terraform state locks as part of this procedure.
 
+Refresh the full-scale performance dump while preparing performance tests after
+significant schema or seed-data changes, so restores do not replay migrations.
+Migrate a disposable copy with the candidate application's Flyway configuration,
+dump it, then restore it independently and require Flyway validate to report no
+pending migrations and the unchanged seed counts and certificate references.
+Upload it as a new KMS-encrypted version of `seed-data.dump` (earlier versions are
+retained for rollback), verify the uploaded size and SHA-256, and update the dump
+version, size and SHA-256 fields in `nft_seed/performance_test_restore.tf`
+together. Apply outside a performance run. Restores still run ANALYZE, because
+dumps do not carry planner statistics.
+
 Terraform configures production and NFT RDS with 100 GiB gp3 and a 500 GiB
 autoscaling ceiling.
 Storage cannot be reduced in place. The free-space alarm fires when less than
