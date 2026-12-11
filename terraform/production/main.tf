@@ -42,6 +42,8 @@ locals {
   search_landlord_host      = "check-rental-property-or-landlord.communities.gov.uk"
   load_balancer_domain_name = "lb.register-your-rental-property.service.gov.uk"
 
+  backup_account_id = "874783665258"
+
   cloudwatch_log_expiration_days = 365
   database_allocated_storage     = 100
   database_max_allocated_storage = 500
@@ -234,7 +236,7 @@ module "database" {
   bastion_group_id                        = module.bastion.security_group_id
   cross_region_backup_replication_enabled = true
   customer_managed_kms_key_enabled        = true
-  cross_account_backup_account_id         = "874783665258"
+  cross_account_backup_account_id         = local.backup_account_id
 }
 
 module "redis" {
@@ -296,7 +298,7 @@ module "backup" {
   cross_region_copy_enabled        = true
   non_critical_alarm_sns_topic_arn = var.task_definition_created ? module.monitoring[0].non_critical_alarm_sns_topic_arn : null
   cross_account_copy = {
-    backup_account_id = "874783665258"
+    backup_account_id = local.backup_account_id
     retention_days    = 90
   }
   database_arns = [module.database.database_arn]

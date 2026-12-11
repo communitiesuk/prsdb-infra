@@ -74,7 +74,7 @@ data "aws_iam_policy_document" "backup_vault_main" {
       condition {
         test     = "StringEquals"
         variable = "aws:PrincipalOrgID"
-        values   = [local.organization_id]
+        values   = [data.aws_organizations_organization.current.id]
       }
     }
   }
