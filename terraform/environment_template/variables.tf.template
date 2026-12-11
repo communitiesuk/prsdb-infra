@@ -6,7 +6,7 @@ variable "valkey_alarm_thresholds" {
   })
   default = {
     bytes     = 2000000000
-    ecpu_hour = 200000000
+    ecpu_hour = 300000000
   }
   nullable = false
 }
