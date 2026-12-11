@@ -4,7 +4,7 @@ locals {
 
 resource "aws_cloudwatch_event_rule" "backup_failure" {
   name        = "${var.environment_name}-backup-failure"
-  description = "Capture AWS Backup jobs that failed or completed with issues, and continuous backups that stopped"
+  description = "Capture AWS Backup jobs that failed or completed with issues, copies that failed, and continuous backups that stopped"
 
   event_pattern = jsonencode({
     source = ["aws.backup"]
@@ -27,6 +27,12 @@ resource "aws_cloudwatch_event_rule" "backup_failure" {
         detail-type = ["Recovery Point State Change"]
         detail = {
           status = ["STOPPED"]
+        }
+      },
+      {
+        detail-type = ["Copy Job State Change"]
+        detail = {
+          state = ["FAILED", "PARTIAL"]
         }
       },
     ]
@@ -116,9 +122,10 @@ resource "aws_cloudwatch_metric_alarm" "backup_failure" {
   treat_missing_data  = "notBreaching"
 
   alarm_description = <<-EOT
-    An AWS Backup job failed or completed with issues, or a continuous backup stopped, so S3 backups may be incomplete.
+    An AWS Backup job failed or completed with issues, a copy to eu-west-1 or the backup account failed, or a continuous backup stopped, so S3 or database backups may be incomplete.
     Find the event in the ${module.backup_failure_log_group.name} log group and the job under Jobs in the AWS Backup console,
     fix the cause, then check the next backup job completes without a status message.
   EOT
   alarm_actions     = local.non_critical_alarm_actions
+  ok_actions        = local.non_critical_alarm_actions
 }

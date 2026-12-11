@@ -77,7 +77,19 @@ locals {
     },
     {
       name  = "CLOUDWATCH_ELASTICACHE_CLUSTER_ID"
-      value = data.aws_ssm_parameter.redis_cluster_id.value
+      value = data.aws_ssm_parameter.valkey_cache_name.value
+    },
+    {
+      name  = "CLOUDWATCH_ELASTICACHE_METRIC"
+      value = "ElastiCacheProcessingUnits"
+    },
+    {
+      name  = "CLOUDWATCH_ELASTICACHE_DIMENSION"
+      value = "clusterId"
+    },
+    {
+      name  = "CLOUDWATCH_ELASTICACHE_STATISTIC"
+      value = "SUM"
     },
     {
       name  = "CLOUDFRONT_DISTRIBUTION_ID"
@@ -147,6 +159,18 @@ locals {
       value = data.aws_ssm_parameter.redis_port.value
     },
     {
+      name  = "SPRING_DATA_REDIS_CLUSTER_NODES"
+      value = "${data.aws_ssm_parameter.valkey_endpoint.value}:${data.aws_ssm_parameter.valkey_port.value}"
+    },
+    {
+      name  = "ELASTICACHE_CLUSTER_NODES"
+      value = "${data.aws_ssm_parameter.valkey_endpoint.value}:${data.aws_ssm_parameter.valkey_port.value}"
+    },
+    {
+      name  = "ELASTICACHE_USERNAME"
+      value = data.aws_ssm_parameter.valkey_username.value
+    },
+    {
       name  = "EPC_REGISTER_CLIENT_ID"
       value = data.aws_ssm_parameter.epc_client_id.value
     },
@@ -163,6 +187,14 @@ locals {
       value = data.aws_ssm_parameter.epc_certificate_base_url.value
     },
     {
+      name  = "ENCODED_CLIENT_ID"
+      value = data.aws_ssm_parameter.encoded_client_id.value
+    },
+    {
+      name  = "ENCODED_BASE_URL"
+      value = data.aws_ssm_parameter.encoded_base_url.value
+    },
+    {
       name  = "PLAUSIBLE_SITE_ID"
       value = data.aws_ssm_parameter.plausible_site_id.value
     },
@@ -175,8 +207,12 @@ locals {
       value = data.aws_ssm_parameter.plausible_transaction_event_start_date.value
     },
     {
+      name  = "SENTRY_UPTIME_MONITOR_ID"
+      value = data.aws_ssm_parameter.sentry_uptime_monitor_id.value
+    },
+    {
       name  = "SPRING_PROFILES_ACTIVE"
-      value = "default, ${local.environment_name}"
+      value = "default, ${local.environment_name}, redis-cluster"
     },
     {
       name  = "BETA_FEEDBACK_TEAM_EMAIL_ADDRESS"
@@ -189,6 +225,10 @@ locals {
     {
       name  = "GRATIS_PERIOD_END_DATE"
       value = data.aws_ssm_parameter.gratis_period_end_date.value
+    },
+    {
+      name  = "GDS_START_PAGE_URL"
+      value = data.aws_ssm_parameter.gds_start_page_url.value
     },
     {
       name  = "BPL_JVM_LOADED_CLASS_COUNT"
@@ -258,12 +298,20 @@ locals {
       valueFrom = data.aws_secretsmanager_secret.epc_client_secret.arn
     },
     {
+      name      = "ENCODED_CLIENT_SECRET"
+      valueFrom = data.aws_secretsmanager_secret.encoded_client_secret.arn
+    },
+    {
       name      = "INTERNAL_ACCESS_CLIENT_SECRET"
       valueFrom = data.aws_secretsmanager_secret.internal_access_client_secret.arn
     },
     {
       name      = "PLAUSIBLE_API_KEY"
       valueFrom = data.aws_secretsmanager_secret.plausible_api_key.arn
+    },
+    {
+      name      = "SENTRY_API_TOKEN"
+      valueFrom = data.aws_secretsmanager_secret.sentry_api_token.arn
     },
   ]
 }

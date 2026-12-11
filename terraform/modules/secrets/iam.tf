@@ -49,9 +49,11 @@ resource "aws_iam_role_policy" "secret_access" {
           aws_secretsmanager_secret.notify_api_key.arn,
           aws_secretsmanager_secret.os_api_key.arn,
           aws_secretsmanager_secret.plausible_api_key.arn,
+          aws_secretsmanager_secret.sentry_api_token.arn,
           aws_secretsmanager_secret.gov_uk_pay_api_key.arn,
           aws_secretsmanager_secret.gov_uk_pay_moto_api_key.arn,
           aws_secretsmanager_secret.epc_register_client_secret.arn,
+          aws_secretsmanager_secret.encoded_client_secret.arn,
           aws_secretsmanager_secret.internal_access_client_secret.arn,
         ]
       }

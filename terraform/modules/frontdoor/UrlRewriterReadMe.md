@@ -3,7 +3,7 @@
 url_writer is a cloudfront function that inserts a service path segment (i.e. `/landlord` or `/local-council`) into the request URL.
 
 ## Supported domains
-The landlord service path is inserted for both the old (`register-home-to-rent`) and new (`register-rental-property`) domain names.
+The landlord service path is inserted for both the old (`register-home-to-rent`) and new (`register-your-rental-property`) domain names.
 The local council service path is inserted for both the old (`search-landlord-home-information`) and new (`check-rental-property-or-landlord`) domain names.
 
 ## Excluded endpoints
@@ -11,6 +11,8 @@ Endpoints which are common between services such as `/error` and `/signout` are 
 Endpoints that Spring generates for us (e.g. those use for authentication) are also excluded.
 The `/system-operator` path is excluded so that system operator routes on the `search-landlord-home-information` domain are not rewritten to `/local-council/system-operator/...`.
 The `/login` path is excluded so that OAuth2 callback URLs (e.g. `/login/oauth2/code/one-login`) are not rewritten.
+The `/cross-site-entry` path is excluded so that POSTs from other sites (e.g. a payment provider returning the user to `/cross-site-entry/landlord/register-property/payment-return`) reach the webapp's cross-site entry security filter chain, rather than being rewritten to `/landlord/cross-site-entry/...` and rejected by the landlord chain.
+The `/accessibility-statement` path is excluded because the accessibility statement is a single public page shared by both services, linked from the footer on every page.
 
 ## Unit tests
 We now have unit tests for this function.

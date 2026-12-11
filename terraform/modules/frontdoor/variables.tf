@@ -99,6 +99,15 @@ variable "ip_allowlist" {
   default     = []
 }
 
+variable "local_council_ip_restriction" {
+  description = "Public landlord hostname and allowed IPv4 CIDRs for all other hosts; null disables the restriction"
+  type = object({
+    public_host = string
+    allowlist   = list(string)
+  })
+  default = null
+}
+
 variable "ip_restriction_redirect_url" {
   type        = string
   description = "URL to redirect non-allowlisted IPs to - plain 403 response used when null"
@@ -125,4 +134,10 @@ variable "maintenance_mode_on" {
   type        = bool
   description = "Indicates whether maintenance mode is on"
   default     = false
+}
+
+variable "external_health_check_host" {
+  type        = string
+  description = "Public hostname to run a Route 53 HTTPS health check against at /healthcheck, or null to skip the external health check"
+  default     = null
 }

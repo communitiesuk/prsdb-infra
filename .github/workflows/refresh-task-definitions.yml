@@ -10,7 +10,6 @@ on:
         description: "The id of the AWS account to deploy to"
         type: string
         required: true
-
 permissions:
   id-token: write
   contents: read
@@ -35,7 +34,7 @@ jobs:
         run: |
           IMAGE_TAG=$(aws ecr describe-images --repository-name ${{ inputs.environment }}-webapp --query 'sort_by(imageDetails, &imagePushedAt)[-1].imageTags[0]' --output text)
           IMAGE_URI="${{ inputs.aws-account-id }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/${{ inputs.environment }}-webapp:${IMAGE_TAG}"
-          echo "image-uri=$IMAGE_URI" >> $GITHUB_OUTPUT
+          echo "image-uri=$IMAGE_URI" >> "$GITHUB_OUTPUT"
 
   update-task-definition:
     name: Update ECS task definition
@@ -54,11 +53,21 @@ jobs:
     env:
       AWS_REGION: "eu-west-2"
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: arn:aws:iam::${{ inputs.aws-account-id }}:role/github-actions-terraform-admin
           aws-region: ${{ env.AWS_REGION }}
+
+      - name: Check for active NFT performance tests
+        if: inputs.environment == 'nft' && github.repository == 'communitiesuk/prsdb-infra'
+        run: bash scripts/check-nft-workflows.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Refresh One Login simulator service
         run: |

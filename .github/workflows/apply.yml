@@ -15,7 +15,16 @@ on:
         required: false
         type: boolean
         default: true
-
+      terraform-targets:
+        description: "Space-separated Terraform resource addresses to restrict the plan and apply to. Applies everything when empty."
+        required: false
+        type: string
+        default: ""
+      refresh-task-definitions:
+        description: "Whether to refresh the ECS task definitions after the apply"
+        required: false
+        type: boolean
+        default: true
 permissions:
   id-token: write
   contents: read
@@ -24,6 +33,7 @@ env:
   AWS_REGION: "eu-west-2"
   TF_VAR_critical_alarm_email_address: ${{ secrets.CRITICAL_ALARMS_EMAIL }}
   TF_VAR_non_critical_alarm_email_address: ${{ secrets.NON_CRITICAL_ALARMS_EMAIL }}
+  TF_VAR_rootly_webhook_url: ${{ secrets.ROOTLY_WEBHOOK_URL }}
   TF_VAR_maintenance_mode_on: ${{ inputs.maintenance-mode-on }}
   TF_VAR_ip_restrictions_on: ${{ inputs.ip-restrictions-on }}
 
@@ -42,7 +52,7 @@ jobs:
     # The apply job is skipped when the main infra has no changes, so proceed as
     # long as nothing it depends on failed or was cancelled.
     needs: apply
-    if: ${{ !failure() && !cancelled() }}
+    if: ${{ !failure() && !cancelled() && inputs.refresh-task-definitions }}
     uses: ./.github/workflows/refresh-task-definitions.yml
     with:
       environment: ${{ inputs.environment }}
@@ -53,6 +63,7 @@ jobs:
     needs: validate-target-environment
     runs-on: ubuntu-latest
     concurrency: tfstate-${{ inputs.environment }}
+    environment: ${{ inputs.environment }}
     outputs:
       plan: ${{ steps.plan.outputs.stdout }}
       plan-exit-code: ${{ steps.plan.outputs.exitcode }}
@@ -83,7 +94,14 @@ jobs:
         id: plan
         # Terraform's "detailed-exitcode" codes are: 0 for "no changes", 1 for errors, 2 for "valid changes"
         # We don't save the plan as an artefact as it's sensitive and this repo is public
-        run: terraform plan -input=false -detailed-exitcode
+        run: |
+          target_args=()
+          for target in $TERRAFORM_TARGETS; do
+            target_args+=("-target=$target")
+          done
+          terraform plan -input=false -detailed-exitcode "${target_args[@]}"
+        env:
+          TERRAFORM_TARGETS: ${{ inputs.terraform-targets }}
         continue-on-error: true
         working-directory: terraform/${{ inputs.environment }}
 
@@ -127,12 +145,25 @@ jobs:
         with:
           terraform_version: 1.9.1
 
+      - name: Check for active NFT performance tests
+        if: inputs.environment == 'nft'
+        run: bash scripts/check-nft-workflows.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+
       - name: Terraform init
         run: terraform init -input=false
         working-directory: terraform/${{ inputs.environment }}
 
       - name: Terraform apply
-        run: terraform apply -auto-approve -input=false
+        run: |
+          target_args=()
+          for target in $TERRAFORM_TARGETS; do
+            target_args+=("-target=$target")
+          done
+          terraform apply -auto-approve -input=false "${target_args[@]}"
+        env:
+          TERRAFORM_TARGETS: ${{ inputs.terraform-targets }}
         working-directory: terraform/${{ inputs.environment }}
 
       - name: Report pipeline status

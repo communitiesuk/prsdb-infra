@@ -62,6 +62,24 @@ resource "aws_vpc_security_group_ingress_rule" "webapp_to_redis_ingress" {
   security_group_id            = var.redis_security_group_id
 }
 
+resource "aws_vpc_security_group_egress_rule" "egress_to_valkey_reader" {
+  description                  = "Allow egress to the Valkey Serverless reader port"
+  ip_protocol                  = "tcp"
+  from_port                    = var.valkey_port
+  to_port                      = var.valkey_port
+  referenced_security_group_id = var.redis_security_group_id
+  security_group_id            = aws_security_group.ecs.id
+}
+
+resource "aws_vpc_security_group_ingress_rule" "webapp_to_valkey_reader_ingress" {
+  description                  = "Allow ingress to the Valkey Serverless reader port from ecs"
+  ip_protocol                  = "tcp"
+  from_port                    = var.valkey_port
+  to_port                      = var.valkey_port
+  referenced_security_group_id = aws_security_group.ecs.id
+  security_group_id            = var.redis_security_group_id
+}
+
 resource "aws_vpc_security_group_egress_rule" "http_egress" {
   description       = "Allow http egress to any public internet IP address"
   cidr_ipv4         = "0.0.0.0/0"

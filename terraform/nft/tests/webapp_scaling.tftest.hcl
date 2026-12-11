@@ -33,6 +33,8 @@ override_module {
   outputs = {
     redis_cluster_ids       = ["nft-redis-001"]
     redis_security_group_id = "sg-12345678"
+    redis_port              = 6379
+    serverless_cache_name   = "nft-prsdb-cache"
   }
 }
 
