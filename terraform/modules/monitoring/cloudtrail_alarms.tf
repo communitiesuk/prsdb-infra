@@ -218,12 +218,12 @@ resource "aws_cloudwatch_metric_alarm" "rds_backup_replication_at_risk" {
   ]
 }
 
-resource "aws_cloudwatch_metric_alarm" "s3_backup_at_risk" {
-  alarm_name          = "s3-backup-at-risk-${var.environment_name}"
+resource "aws_cloudwatch_metric_alarm" "backup_at_risk" {
+  alarm_name          = "backup-at-risk-${var.environment_name}"
   alarm_description   = "An AWS Backup vault, plan, selection or recovery point has been deleted, a backup vault's access policy has been changed or deleted, a backup vault KMS key has been disabled or scheduled for deletion, or a backed-up S3 bucket's notification settings (needed for continuous backups) have changed"
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
-  metric_name         = local.s3_backup_at_risk_metric_name
+  metric_name         = local.backup_at_risk_metric_name
   namespace           = "LogMetrics"
   evaluation_periods  = 1
   period              = 60
@@ -236,4 +236,9 @@ resource "aws_cloudwatch_metric_alarm" "s3_backup_at_risk" {
   ok_actions = [
     aws_sns_topic.critical_alarm_sns_topic.arn,
   ]
+}
+
+moved {
+  from = aws_cloudwatch_metric_alarm.s3_backup_at_risk
+  to   = aws_cloudwatch_metric_alarm.backup_at_risk
 }

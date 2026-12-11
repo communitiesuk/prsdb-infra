@@ -110,7 +110,7 @@ run "paging_alarms_use_the_critical_topic" {
       for alarm in [
         aws_cloudwatch_metric_alarm.assume_role_with_saml,
         aws_cloudwatch_metric_alarm.rds_backup_replication_at_risk,
-        aws_cloudwatch_metric_alarm.s3_backup_at_risk,
+        aws_cloudwatch_metric_alarm.backup_at_risk,
         aws_cloudwatch_metric_alarm.rds_cpu_usage,
         aws_cloudwatch_metric_alarm.rds_storage,
         aws_cloudwatch_metric_alarm.guardduty_high_severity,
@@ -201,7 +201,7 @@ run "every_alarm_resolves_through_its_alarm_topic" {
           aws_cloudwatch_metric_alarm.vpc_changes,
           aws_cloudwatch_metric_alarm.organization_changes,
           aws_cloudwatch_metric_alarm.rds_backup_replication_at_risk,
-          aws_cloudwatch_metric_alarm.s3_backup_at_risk,
+          aws_cloudwatch_metric_alarm.backup_at_risk,
           aws_cloudwatch_metric_alarm.webapp_at_max_capacity[0],
           aws_cloudwatch_metric_alarm.webapp_running_below_minimum[0],
           aws_cloudwatch_metric_alarm.ecs_cpu_usage,
