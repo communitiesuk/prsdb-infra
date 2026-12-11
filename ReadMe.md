@@ -233,6 +233,8 @@ Each environment has a critical and a non-critical alarm topic, emailing the add
 
 In production, the critical topics also send to a Rootly AWS CloudWatch alert source over HTTPS. Its webhook URL is the `ROOTLY_WEBHOOK_URL` production environment secret. Rootly opens an alert when an alarm goes into ALARM, and resolves it when the alarm goes back to OK, so every alarm needs `ok_actions` set to the same topic as its `alarm_actions`. The non-critical and scheduled tasks topics only send email.
 
+The production backup account has its own critical and non-critical topics, which can send to the same addresses and Rootly alert source (see [Alarms](#alarms)).
+
 The following are set up by hand in Rootly, by an On-Call Admin:
 
 - The alert source's default urgency is High, which pages out of hours.
@@ -432,7 +434,7 @@ Changing `backup_retention_days` stops the current continuous backup and starts 
 Continuous backups need the bucket's Amazon EventBridge notifications to stay on; if they are turned off, backups stop without any job failing.
 Two alarms watch the backups:
 - `<environment>-backup-failure` (non-critical): a backup job failed or completed with issues, a copy to `eu-west-1` or the production backup account failed, or a continuous backup stopped
-- `s3-backup-at-risk-<environment>` (critical, pages the on-call developer in production): a backup vault, plan, selection or recovery point was deleted, a backup vault's access policy was changed or deleted, a backup vault KMS key was disabled or scheduled for deletion (except in NFT, where CloudTrail does not log KMS events), or the safe bucket's notification settings changed
+- `backup-at-risk-<environment>` (critical, pages the on-call developer in production): a backup vault, plan, selection or recovery point was deleted, a backup vault's access policy was changed or deleted, a backup vault KMS key was disabled or scheduled for deletion (except in NFT, where CloudTrail does not log KMS events), or the safe bucket's notification settings changed
 
 Terraform changes that delete a backup plan or selection, or change a backup vault's access policy or the bucket's notifications, also trigger these alarms once. Post in the Production Alarms chat before deploying such a change to production.
 
@@ -486,7 +488,7 @@ They use their own backup plan, `prsdb-database-backup-plan-production`, without
 
 NFT's database is encrypted with the AWS managed RDS key, which can't be shared with another account, so its snapshots can't be copied there.
 The snapshots are switched on by `database_arns` on the `backup` module, and the key policy by `cross_account_backup_account_id` on the `rds` module, in `terraform/<environment>/main.tf`.
-The `<environment>-backup-failure` alarm also covers the database's backup and copy jobs.
+The `<environment>-backup-failure` alarm also covers the database's backup and copy jobs, and the `backup-at-risk-<environment>` alarm the deletion of its backup plan, selection or recovery points.
 
 ## GuardDuty findings alarms
 
@@ -510,6 +512,8 @@ To investigate, find the event in the log group, then review the finding in the 
 The production backup account is a separate AWS account for cross-account copies of NFT and production backups.
 Access is deliberately limited to a few people and GitHub Actions has no access, so the Terraform in `terraform/production-backup` is planned and applied manually by someone with access.
 
+#### *WARNING*: Signing in to the production backup account, in the AWS console or with `aws-vault`, triggers a critical alarm, which pages the on-call developer once the account's Rootly webhook is set up (see [Alarms](#alarms)). Post in the Production Alarms chat before signing in.
+
 If you have access, add the account's profile to your `~/.aws/config` (see `setup/profile-template`):
 
 ```shell
@@ -521,6 +525,7 @@ region = eu-west-2
 ```
 
 Start an `aws-vault exec mhclg-prod-backup` session, then run `terraform init`, `terraform plan` and `terraform apply` in `terraform/production-backup`.
+Once the alarms' email addresses and Rootly webhook URL are set up, set their environment variables in your shell before every plan and apply (see [Alarms](#alarms)).
 Its state backend is in `terraform/production-backup/backend` and was bootstrapped as described in [Bootstrapping the terraform backend](#bootstrapping-the-terraform-backend).
 
 Both folders set `allowed_account_ids` on the AWS provider, so Terraform stops with an error if it runs with credentials for any other account.
@@ -547,7 +552,7 @@ This cannot be undone.
 ### Break-glass user
 
 The `production-backup-break-glass` IAM user gives console access to the account when Entra ID, and so AWS SSO, is unavailable.
-Only use it in that situation, and tell the team when you do.
+Only use it in that situation, and tell the team when you do: signing in as the user raises a critical alarm (see [Alarms](#alarms)).
 Its password and MFA device are held outside the account by the few people with access.
 
 Terraform manages the user, its `production-backup-break-glass` group and their policies, but not the credentials, so no secrets are in the Terraform state.
@@ -589,6 +594,48 @@ Do not leave the access key, password or MFA seed in your shell history or on di
    `aws iam create-login-profile --user-name production-backup-break-glass --password <password>`.
 4. Close that shell and delete the temporary key: `aws-vault exec mhclg-prod-backup -- aws iam delete-access-key --user-name production-backup-break-glass --access-key-id <access key id>`.
 5. Sign in to the console as the break-glass user to check the password and MFA work, then store the password with the MFA seed.
+
+### Alarms
+
+The account has its own trail, `prsdb-cloudtrail-production-backup`, which sends management events from every region to the `prsdb-cloudtrail-production-backup` log group in `eu-west-2`.
+The organisation trail only delivers to central logging.
+The account's own trail also catches console sign-ins, which can be recorded in regions the account isn't allowed to use, such as `us-east-2`.
+
+These alarms are critical, and go to a topic that emails the critical address and pages on-call through Rootly:
+- `production-backup-break-glass-user-activity`: the break-glass user signed in or tried to sign in, or made an API call, or someone changed its credentials, for example by creating an access key or login profile
+- `production-backup-root-account-usage`: the root user was used
+- `production-backup-assume-role-with-saml`: someone signed in through AWS SSO, in the console or with `aws-vault`
+- `production-backup-backups-at-risk`: someone tried to delete a backup vault or recovery point, shorten a recovery point's retention, or change a vault access policy or Vault Lock, or changed which events the account trail logs
+- `production-backup-kms-key-disabled`: a KMS key was disabled or scheduled for deletion
+- `production-backup-cloudtrail-config-changes`: a trail was created, changed, deleted, started or stopped
+- `production-backup-unauthorized-api-calls`: 3 or more unauthorized API calls in a minute, other than by Wiz's `WizAccess-Role` or AWS SSO users
+- `production-backup-iam-policy-changes`: an IAM policy was created, changed, attached, detached or deleted
+- `production-backup-organization-changes`: someone in the account changed the AWS organisation
+- `production-backup-s3-bucket-policy-changes`: an S3 bucket's policy, ACL, CORS, lifecycle or replication settings were changed
+- `production-backup-console-signin-failures`: a failed console sign-in, which can only be the break-glass user or root
+
+The root user alarm, the alarms from `production-backup-kms-key-disabled` down and `production-backup-console-signin-without-mfa` below are the CIS benchmark alarms.
+They use the same patterns as `modules/monitoring`, or Wiz's where it has none.
+Terraform runs as `developer_role` in this account, so Terraform changes to the vault access policies, the Vault Locks, the trail, IAM policies or the trail's buckets also raise these alarms.
+
+These alarms are non-critical, and go to a topic that emails the non-critical address:
+- `production-backup-copy-job-failure`: a copy job in this account failed or partially failed, such as a copy back to NFT or production for a restore
+- `production-backup-console-signin-without-mfa`: a console sign-in without MFA. AWS records every AWS SSO console sign-in this way, as the MFA happens in Entra ID, and those already page through `production-backup-assume-role-with-saml`
+
+The alarms only notify once their topics have subscriptions, which Terraform creates from these environment variables:
+- `TF_VAR_critical_alarm_email_address`: emails critical alarms
+- `TF_VAR_non_critical_alarm_email_address`: emails non-critical alarms
+- `TF_VAR_rootly_webhook_url`: sends critical alarms to Rootly, which pages on-call
+
+Use the same values as the `CRITICAL_ALARMS_EMAIL`, `NON_CRITICAL_ALARMS_EMAIL` and `ROOTLY_WEBHOOK_URL` production environment secrets.
+GitHub secrets can't be read back, so get the email addresses from the team and the webhook URL from the Rootly CloudWatch alert source.
+Don't put them in a file in the repository.
+
+Each variable is optional, and Terraform only creates the subscriptions for the ones that are set.
+Without them, the trail, alarms and topics are still created, and the alarms show in CloudWatch, but nobody is notified.
+To add a subscription later, set its variable in your shell and run `terraform apply` again.
+After that, set it for every plan and apply, as leaving it out removes its subscription.
+After adding or changing an email address, confirm the subscription from the email AWS sends to it.
 
 ## Creating a new scheduled task
 

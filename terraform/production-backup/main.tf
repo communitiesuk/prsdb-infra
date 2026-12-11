@@ -50,3 +50,12 @@ module "production_backup_vault" {
   min_retention_days = 90
   max_retention_days = 365
 }
+
+module "monitoring" {
+  source                           = "../modules/backup_account_monitoring"
+  environment_name                 = "production-backup"
+  critical_alarm_email_address     = var.critical_alarm_email_address
+  non_critical_alarm_email_address = var.non_critical_alarm_email_address
+  rootly_webhook_url               = var.rootly_webhook_url
+  break_glass_user_name            = module.break_glass_user.user_name
+}

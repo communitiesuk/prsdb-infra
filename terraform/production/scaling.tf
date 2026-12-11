@@ -52,7 +52,7 @@ locals {
     "go-live-raise" = {
       date         = "2026-12-15"
       time         = "07:00:00"
-      min_capacity = 6
+      min_capacity = 10
     }
     "go-live-restore" = {
       date         = "2026-12-23"
