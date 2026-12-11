@@ -253,11 +253,19 @@ The shared ECS task module sets the container stop timeout for webapp and worker
 
 ### Valkey Serverless alarm sizing
 
-The `valkey_alarm_thresholds` defaults of 150 MB (`150000000` bytes) and 20,000 ECPUs per minute are provisional warning levels. They were chosen as an illustrative cost-parity starting point with the existing Redis micro node, not as estimates of Production demand. Production is expected to need more than the current micro-sized workload. These provisional values can be used at go-live; the actual Production thresholds do not need to be known in advance.
+The `valkey_alarm_thresholds` defaults of 2 GB (`2000000000` bytes) and 200 million ECPUs per hour are provisional warning levels, sized for large sessions. The webapp reads the whole session from Valkey on every request, and each ECPU covers about 1 KB transferred, so ECPU use grows with session size as well as traffic.
+
+The defaults are based on measurements from December 2026:
+
+- Production manual testing used about 350 ECPUs per HTTP request over an hour, and about 100-150 KB per stored session.
+- NFT Gatling runs used about 25 ECPUs per request and about 5 KB per read, because each Gatling session runs one short journey. NFT runs therefore understate ECPU use and storage, and should not be used on their own to size these alarms.
+- The NFT load tests on 8 December peaked at about 4,400 HTTP requests per minute. At 350 ECPUs per request that is about 92 million ECPUs per hour, so the ECPU threshold is about twice that. The spike run on 9-10 December peaked at about 11,000 stored sessions, which is about 1.1-1.7 GB at production session sizes.
+
+The ECPU alarm sums a whole hour, because a few users with large sessions can push a single minute far above any threshold sized for sustained use. The `<cache>-read-size` alarm watches session size directly: it fires when reads (`NetworkBytesOut` divided by `GetTypeCmds`) average at least 1 MB in each of 15 consecutive minutes. A minute with fewer than 100 reads counts as below the threshold, so the alarm needs steady traffic as well as large reads. The largest average seen in production testing was about 290 KB.
 
 Use the [webapp performance plan](https://github.com/communitiesuk/prsdb-webapp/blob/main/docs/GatlingPerformanceTestsReadMe.md#limitations-and-evidence) and [configured ramp profile](https://github.com/communitiesuk/prsdb-webapp/blob/main/src/gatling/kotlin/uk/gov/communities/prsdb/webapp/performance/BaselineLoadProfile.kt) to record expected normal, ramp-up and deadline/spike workloads in the performance ramp-up plan. Treat these as planning assumptions, not as a substitute for live measurements.
 
-During the first weeks after switching Production traffic to Valkey, review observed `BytesUsedForCache` and the 60-second `Sum` of `ElastiCacheProcessingUnits` against actual workload. Account for the request mix, stored session sizes, effective session timeout, other cached data, background traffic and agreed headroom, then adjust the thresholds and record the evidence in the performance ramp-up plan. Reassess them before material traffic increases.
+During the first weeks after switching Production traffic to Valkey, review observed `BytesUsedForCache`, the hourly `Sum` of `ElastiCacheProcessingUnits` and the average read size against actual workload. Account for the request mix, stored session sizes, effective session timeout, other cached data, background traffic and agreed headroom, then adjust the thresholds and record the evidence in the performance ramp-up plan. Reassess them before material traffic increases.
 
 Journey arrival rates are not HTTP request, concurrent-session or ECPU rates, and a short ramp alone does not establish retained-session storage over the full session lifetime. These alarms warn about usage; they do not impose capacity or spending caps.
 
