@@ -278,18 +278,70 @@ resource "aws_cloudwatch_metric_alarm" "elasticache_ecpu" {
   for_each = var.elasticache_serverless_cache_names
 
   alarm_name          = "${each.value}-ecpu"
-  alarm_description   = "ElastiCache Serverless ECPU consumption exceeds the configured per-minute threshold"
+  alarm_description   = "ElastiCache Serverless ECPU consumption exceeds the configured hourly threshold"
   comparison_operator = "GreaterThanOrEqualToThreshold"
   metric_name         = "ElastiCacheProcessingUnits"
   namespace           = "AWS/ElastiCache"
   evaluation_periods  = 1
-  period              = 60
-  threshold           = var.elasticache_serverless_alarm_thresholds.ecpu_minute
+  period              = 3600
+  threshold           = var.elasticache_serverless_alarm_thresholds.ecpu_hour
   statistic           = "Sum"
   treat_missing_data  = "notBreaching"
   dimensions          = { clusterId = each.value }
   alarm_actions       = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
   ok_actions          = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
+}
+
+locals {
+  elasticache_read_size_alarm_minutes   = 15
+  elasticache_read_size_min_reads       = 100
+  elasticache_read_size_threshold_bytes = 1000000
+}
+
+resource "aws_cloudwatch_metric_alarm" "elasticache_read_size" {
+  for_each = var.elasticache_serverless_cache_names
+
+  alarm_name          = "${each.value}-read-size"
+  alarm_description   = "ElastiCache Serverless reads have averaged at least 1 MB in each of the last ${local.elasticache_read_size_alarm_minutes} minutes with at least ${local.elasticache_read_size_min_reads} reads, suggesting oversized sessions"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = local.elasticache_read_size_alarm_minutes
+  datapoints_to_alarm = local.elasticache_read_size_alarm_minutes
+  threshold           = local.elasticache_read_size_threshold_bytes
+  treat_missing_data  = "notBreaching"
+
+  metric_query {
+    id          = "read_size"
+    expression  = "IF(reads >= ${local.elasticache_read_size_min_reads}, bytes_out / reads, 0)"
+    label       = "Average bytes per read"
+    return_data = true
+  }
+
+  metric_query {
+    id = "bytes_out"
+
+    metric {
+      metric_name = "NetworkBytesOut"
+      namespace   = "AWS/ElastiCache"
+      period      = 60
+      stat        = "Sum"
+      dimensions  = { clusterId = each.value }
+    }
+  }
+
+  metric_query {
+    id = "reads"
+
+    metric {
+      metric_name = "GetTypeCmds"
+      namespace   = "AWS/ElastiCache"
+      period      = 60
+      stat        = "Sum"
+      dimensions  = { clusterId = each.value }
+    }
+  }
+
+  alarm_actions = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
+  ok_actions    = [aws_sns_topic.non_critical_alarm_sns_topic.arn]
 }
 
 locals {

@@ -37,8 +37,8 @@ variables {
   # Overrides the TF_VAR_rootly_webhook_url set for the whole CI workflow
   rootly_webhook_url = null
   elasticache_serverless_alarm_thresholds = {
-    bytes       = 150000000
-    ecpu_minute = 20000
+    bytes     = 150000000
+    ecpu_hour = 200000000
   }
 }
 

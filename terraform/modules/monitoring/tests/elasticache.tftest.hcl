@@ -36,8 +36,8 @@ variables {
   backup_role_arn                    = ""
   backed_up_s3_bucket_names          = []
   elasticache_serverless_alarm_thresholds = {
-    bytes       = 150000000
-    ecpu_minute = 20000
+    bytes     = 150000000
+    ecpu_hour = 200000000
   }
 }
 
@@ -62,13 +62,31 @@ run "legacy_and_throttling_alarms" {
 
   assert {
     condition = (aws_cloudwatch_metric_alarm.elasticache_ecpu["integration-prsdb-cache"].dimensions["clusterId"] == "integration-prsdb-cache" &&
-      aws_cloudwatch_metric_alarm.elasticache_ecpu["integration-prsdb-cache"].threshold == 20000 &&
+      aws_cloudwatch_metric_alarm.elasticache_ecpu["integration-prsdb-cache"].threshold == 200000000 &&
       aws_cloudwatch_metric_alarm.elasticache_ecpu["integration-prsdb-cache"].metric_name == "ElastiCacheProcessingUnits" &&
       aws_cloudwatch_metric_alarm.elasticache_ecpu["integration-prsdb-cache"].statistic == "Sum" &&
-      aws_cloudwatch_metric_alarm.elasticache_ecpu["integration-prsdb-cache"].period == 60 &&
+      aws_cloudwatch_metric_alarm.elasticache_ecpu["integration-prsdb-cache"].period == 3600 &&
       length(aws_cloudwatch_metric_alarm.elasticache_ecpu["integration-prsdb-cache"].alarm_actions) == 1
     )
-    error_message = "The Serverless ECPU alarm must always use the provisional per-minute threshold, sum statistic, and 60-second period."
+    error_message = "The Serverless ECPU alarm must use the hourly threshold, sum statistic, and one-hour period."
+  }
+
+  assert {
+    condition = (aws_cloudwatch_metric_alarm.elasticache_read_size["integration-prsdb-cache"].threshold == 1000000 &&
+      aws_cloudwatch_metric_alarm.elasticache_read_size["integration-prsdb-cache"].evaluation_periods == 15 &&
+      aws_cloudwatch_metric_alarm.elasticache_read_size["integration-prsdb-cache"].datapoints_to_alarm == 15 &&
+      aws_cloudwatch_metric_alarm.elasticache_read_size["integration-prsdb-cache"].treat_missing_data == "notBreaching" &&
+      length(aws_cloudwatch_metric_alarm.elasticache_read_size["integration-prsdb-cache"].alarm_actions) == 1
+    )
+    error_message = "The Serverless read size alarm must fire on a 1 MB average read in each of 15 consecutive minutes."
+  }
+
+  assert {
+    condition = toset([
+      for query in aws_cloudwatch_metric_alarm.elasticache_read_size["integration-prsdb-cache"].metric_query :
+      "${query.metric[0].metric_name}:${query.metric[0].dimensions["clusterId"]}" if length(query.metric) > 0
+    ]) == toset(["NetworkBytesOut:integration-prsdb-cache", "GetTypeCmds:integration-prsdb-cache"])
+    error_message = "The Serverless read size alarm must divide the cache's bytes out by its read commands."
   }
 }
 
@@ -77,8 +95,8 @@ run "invalid_usage_alarm_thresholds" {
 
   variables {
     elasticache_serverless_alarm_thresholds = {
-      bytes       = 0
-      ecpu_minute = 20000
+      bytes     = 0
+      ecpu_hour = 200000000
     }
   }
 

@@ -251,16 +251,6 @@ Production has paired one-time Europe/London actions around the dates in `region
 
 The shared ECS task module sets the container stop timeout for webapp and worker tasks. The `ecs_task_definition` directories are separate Terraform roots and states for integration, test, NFT and Production: review and deploy their plans separately from the environment infrastructure plans.
 
-### Valkey Serverless alarm sizing
-
-The `valkey_alarm_thresholds` defaults of 150 MB (`150000000` bytes) and 20,000 ECPUs per minute are provisional warning levels. They were chosen as an illustrative cost-parity starting point with the existing Redis micro node, not as estimates of Production demand. Production is expected to need more than the current micro-sized workload. These provisional values can be used at go-live; the actual Production thresholds do not need to be known in advance.
-
-Use the [webapp performance plan](https://github.com/communitiesuk/prsdb-webapp/blob/main/docs/GatlingPerformanceTestsReadMe.md#limitations-and-evidence) and [configured ramp profile](https://github.com/communitiesuk/prsdb-webapp/blob/main/src/gatling/kotlin/uk/gov/communities/prsdb/webapp/performance/BaselineLoadProfile.kt) to record expected normal, ramp-up and deadline/spike workloads in the performance ramp-up plan. Treat these as planning assumptions, not as a substitute for live measurements.
-
-During the first weeks after switching Production traffic to Valkey, review observed `BytesUsedForCache` and the 60-second `Sum` of `ElastiCacheProcessingUnits` against actual workload. Account for the request mix, stored session sizes, effective session timeout, other cached data, background traffic and agreed headroom, then adjust the thresholds and record the evidence in the performance ramp-up plan. Reassess them before material traffic increases.
-
-Journey arrival rates are not HTTP request, concurrent-session or ECPU rates, and a short ramp alone does not establish retained-session storage over the full session lifetime. These alarms warn about usage; they do not impose capacity or spending caps.
-
 ### External health check
 
 All other alarms run in eu-west-2, so a regional outage would silence them, and none of them would notice CloudFront or the WAF failing. To cover this, Production has a Route 53 HTTPS health check on `https://<app host>/healthcheck`. Requests go through CloudFront, the URL rewriter and the WAF. If the check is unhealthy for 3 minutes in a row, the `production-external-health-check` alarm in us-east-1 notifies the `production-critical-alarm-sns-topic-us-east-1` topic. Route 53 only publishes health check metrics in us-east-1, and an alarm can only notify a topic in its own region. The health check is also associated with the Shield Advanced protections for CloudFront and the load balancer, which Shield proactive engagement requires.

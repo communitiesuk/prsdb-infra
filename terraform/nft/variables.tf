@@ -1,12 +1,12 @@
 variable "valkey_alarm_thresholds" {
-  description = "Provisional Serverless warning thresholds in bytes and ECPUs per minute; review after representative usage."
+  description = "Provisional Serverless warning thresholds in bytes and ECPUs per hour; review after representative usage."
   type = object({
-    bytes       = number
-    ecpu_minute = number
+    bytes     = number
+    ecpu_hour = number
   })
   default = {
-    bytes       = 150000000
-    ecpu_minute = 20000
+    bytes     = 2000000000
+    ecpu_hour = 300000000
   }
   nullable = false
 }

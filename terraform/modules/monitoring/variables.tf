@@ -75,15 +75,15 @@ variable "elasticache_cluster_ids" {
 }
 
 variable "elasticache_serverless_alarm_thresholds" {
-  description = "Provisional warning thresholds in bytes and ECPUs per minute; review after representative usage."
+  description = "Provisional warning thresholds in bytes and ECPUs per hour; review after representative usage."
   type = object({
-    bytes       = number
-    ecpu_minute = number
+    bytes     = number
+    ecpu_hour = number
   })
   validation {
     condition = var.elasticache_serverless_alarm_thresholds != null ? (
       var.elasticache_serverless_alarm_thresholds.bytes > 0 &&
-      var.elasticache_serverless_alarm_thresholds.ecpu_minute > 0
+      var.elasticache_serverless_alarm_thresholds.ecpu_hour > 0
     ) : false
     error_message = "Serverless cache byte and ECPU alarm thresholds must be provided and positive."
   }
