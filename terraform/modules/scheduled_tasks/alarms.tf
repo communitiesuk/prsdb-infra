@@ -33,4 +33,5 @@ resource "aws_cloudwatch_metric_alarm" "scheduled_task_execution_failure" {
   treat_missing_data  = "notBreaching"
 
   alarm_actions = [aws_sns_topic.alarm_scheduled_tasks_topic.arn]
+  ok_actions    = [aws_sns_topic.alarm_scheduled_tasks_topic.arn]
 }

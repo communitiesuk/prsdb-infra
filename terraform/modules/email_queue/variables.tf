@@ -22,9 +22,3 @@ variable "non_critical_alarm_sns_topic_arn" {
   type        = string
   default     = null
 }
-
-variable "critical_alarm_sns_topic_arn" {
-  description = "ARN of the SNS topic that critical email queue alarms notify, or null while the environment's monitoring has not been created"
-  type        = string
-  default     = null
-}

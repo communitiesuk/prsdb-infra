@@ -119,6 +119,10 @@ data "aws_secretsmanager_secret" "plausible_api_key" {
   name = "tf-${local.environment_name}-prsdb-plausible-api-key"
 }
 
+data "aws_secretsmanager_secret" "sentry_api_token" {
+  name = "tf-${local.environment_name}-prsdb-sentry-api-token"
+}
+
 data "aws_secretsmanager_secret" "gov_uk_pay_api_key" {
   name = "tf-${local.environment_name}-prsdb-gov-uk-pay-api-key"
 }
@@ -194,6 +198,10 @@ data "aws_ssm_parameter" "plausible_transaction_event_start_date" {
   name = "${local.environment_name}-prsdb-plausible-transaction-event-start-date"
 }
 
+data "aws_ssm_parameter" "sentry_uptime_monitor_id" {
+  name = "${local.environment_name}-prsdb-sentry-uptime-monitor-id"
+}
+
 data "aws_ssm_parameter" "beta_feedback_team_email_address" {
   name = "${local.environment_name}-prsdb-beta-feedback-team-email-address"
 }
@@ -207,6 +215,10 @@ data "aws_ssm_parameter" "annual_payment_amount_in_pence" {
 
 data "aws_ssm_parameter" "gratis_period_end_date" {
   name = "${local.environment_name}-prsdb-gov-uk-pay-gratis-period-end-date"
+}
+
+data "aws_ssm_parameter" "gds_start_page_url" {
+  name = "${local.environment_name}-prsdb-gds-start-page-url"
 }
 
 data "aws_ssm_parameter" "gov_uk_pay_manual_intervention_email_address" {

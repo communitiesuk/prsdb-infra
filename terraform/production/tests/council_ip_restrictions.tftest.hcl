@@ -31,6 +31,7 @@ run "production_global_restriction_disabled" {
     task_definition_created          = false
     critical_alarm_email_address     = "critical@example.com"
     non_critical_alarm_email_address = "noncritical@example.com"
+    rootly_webhook_url               = "https://webhooks.rootly.com/test"
   }
 
   assert {
@@ -47,10 +48,11 @@ run "production_global_restriction_enabled" {
     task_definition_created          = false
     critical_alarm_email_address     = "critical@example.com"
     non_critical_alarm_email_address = "noncritical@example.com"
+    rootly_webhook_url               = "https://webhooks.rootly.com/test"
   }
 
   assert {
-    condition     = tolist(local.ip_allowlist) == tolist(local.council_ip_allowlist) && length(local.council_ip_allowlist) > 0
-    error_message = "The global and council restrictions must use the same production allowlist."
+    condition     = tolist(local.ip_allowlist) == tolist(concat(local.council_ip_allowlist, local.sentry_uptime_ips)) && length(local.council_ip_allowlist) > 0
+    error_message = "The global restriction must use the production council allowlist plus the Sentry uptime monitoring IPs."
   }
 }

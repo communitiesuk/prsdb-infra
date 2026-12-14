@@ -1,0 +1,14 @@
+terraform {
+  required_version = "~>1.9.1"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.24"
+    }
+    awscc = {
+      source  = "hashicorp/awscc"
+      version = "~> 1.112"
+    }
+  }
+}

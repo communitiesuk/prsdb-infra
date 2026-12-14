@@ -77,6 +77,14 @@ resource "aws_sns_topic_policy" "cloudwatch_to_non_critical_alarm_sns" {
   policy = data.aws_iam_policy_document.cloudwatch_to_non_critical_sns_policy_document.json
 }
 
+resource "aws_sns_topic_policy" "cloudwatch_to_us_east_1_critical_alarm_sns" {
+  count    = var.create_us_east_1_critical_alarm_topic ? 1 : 0
+  provider = aws.us-east-1
+
+  arn    = aws_sns_topic.us_east_1_critical_alarm_sns_topic[0].arn
+  policy = data.aws_iam_policy_document.cloudwatch_to_us_east_1_critical_sns_policy_document[0].json
+}
+
 moved {
   from = aws_sns_topic_policy.cloudwatch_to_alarm_sns
   to   = aws_sns_topic_policy.cloudwatch_to_critical_alarm_sns
@@ -84,6 +92,7 @@ moved {
 
 data "aws_iam_policy_document" "cloudwatch_to_critical_sns_policy_document" {
   statement {
+    sid    = "AllowCloudWatchPublish"
     effect = "Allow"
     actions = [
       "sns:Publish"
@@ -103,10 +112,29 @@ data "aws_iam_policy_document" "cloudwatch_to_critical_sns_policy_document" {
       values   = [data.aws_caller_identity.current.account_id]
     }
   }
+
+  statement {
+    sid     = "DenyInsecureTransport"
+    effect  = "Deny"
+    actions = ["sns:Publish"]
+    resources = [
+      aws_sns_topic.critical_alarm_sns_topic.arn
+    ]
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
 }
 
 data "aws_iam_policy_document" "cloudwatch_to_non_critical_sns_policy_document" {
   statement {
+    sid    = "AllowCloudWatchPublish"
     effect = "Allow"
     actions = [
       "sns:Publish"
@@ -124,6 +152,68 @@ data "aws_iam_policy_document" "cloudwatch_to_non_critical_sns_policy_document" 
       test     = "StringEquals"
       variable = "AWS:SourceAccount"
       values   = [data.aws_caller_identity.current.account_id]
+    }
+  }
+
+  statement {
+    sid     = "DenyInsecureTransport"
+    effect  = "Deny"
+    actions = ["sns:Publish"]
+    resources = [
+      aws_sns_topic.non_critical_alarm_sns_topic.arn
+    ]
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
+}
+
+data "aws_iam_policy_document" "cloudwatch_to_us_east_1_critical_sns_policy_document" {
+  count = var.create_us_east_1_critical_alarm_topic ? 1 : 0
+
+  statement {
+    sid    = "AllowCloudWatchPublish"
+    effect = "Allow"
+    actions = [
+      "sns:Publish"
+    ]
+    resources = [
+      aws_sns_topic.us_east_1_critical_alarm_sns_topic[0].arn
+    ]
+    principals {
+      type = "Service"
+      identifiers = [
+        "cloudwatch.amazonaws.com"
+      ]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "AWS:SourceAccount"
+      values   = [data.aws_caller_identity.current.account_id]
+    }
+  }
+
+  statement {
+    sid     = "DenyInsecureTransport"
+    effect  = "Deny"
+    actions = ["sns:Publish"]
+    resources = [
+      aws_sns_topic.us_east_1_critical_alarm_sns_topic[0].arn
+    ]
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
     }
   }
 }

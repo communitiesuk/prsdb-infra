@@ -186,6 +186,10 @@ locals {
       value = data.aws_ssm_parameter.plausible_transaction_event_start_date.value
     },
     {
+      name  = "SENTRY_UPTIME_MONITOR_ID"
+      value = data.aws_ssm_parameter.sentry_uptime_monitor_id.value
+    },
+    {
       name  = "SPRING_PROFILES_ACTIVE"
       value = "default, ${local.environment_name}, redis-cluster"
     },
@@ -200,6 +204,10 @@ locals {
     {
       name  = "GRATIS_PERIOD_END_DATE"
       value = data.aws_ssm_parameter.gratis_period_end_date.value
+    },
+    {
+      name  = "GDS_START_PAGE_URL"
+      value = data.aws_ssm_parameter.gds_start_page_url.value
     },
     {
       name  = "BPL_JVM_LOADED_CLASS_COUNT"
@@ -271,6 +279,10 @@ locals {
     {
       name      = "PLAUSIBLE_API_KEY"
       valueFrom = data.aws_secretsmanager_secret.plausible_api_key.arn
+    },
+    {
+      name      = "SENTRY_API_TOKEN"
+      valueFrom = data.aws_secretsmanager_secret.sentry_api_token.arn
     },
   ]
 }
