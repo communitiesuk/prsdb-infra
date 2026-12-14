@@ -96,7 +96,7 @@ run "scheduled_actions" {
     condition = try(
       aws_appautoscaling_scheduled_action.deadline["go-live-raise"].schedule == "at(2026-12-15T07:00:00)" &&
       aws_appautoscaling_scheduled_action.deadline["go-live-raise"].timezone == "Europe/London" &&
-      tonumber(aws_appautoscaling_scheduled_action.deadline["go-live-raise"].scalable_target_action[0].min_capacity) == 6 &&
+      tonumber(aws_appautoscaling_scheduled_action.deadline["go-live-raise"].scalable_target_action[0].min_capacity) == 10 &&
       tonumber(aws_appautoscaling_scheduled_action.deadline["go-live-raise"].scalable_target_action[0].max_capacity) == 15 &&
       aws_appautoscaling_scheduled_action.deadline["go-live-restore"].schedule == "at(2026-12-23T01:00:00)" &&
       aws_appautoscaling_scheduled_action.deadline["go-live-restore"].timezone == "Europe/London" &&
