@@ -97,8 +97,8 @@ variables {
   webapp_scaling_min_capacity        = 2
   webapp_scaling_max_capacity        = 12
   elasticache_serverless_alarm_thresholds = {
-    bytes       = 150000000
-    ecpu_minute = 20000
+    bytes     = 150000000
+    ecpu_hour = 200000000
   }
 }
 
@@ -221,6 +221,7 @@ run "every_alarm_resolves_through_its_alarm_topic" {
         values(aws_cloudwatch_metric_alarm.elasticache_throttled_commands),
         values(aws_cloudwatch_metric_alarm.elasticache_cache_bytes),
         values(aws_cloudwatch_metric_alarm.elasticache_ecpu),
+        values(aws_cloudwatch_metric_alarm.elasticache_read_size),
       ) : length(alarm.alarm_actions) > 0 && alarm.ok_actions == alarm.alarm_actions
     ])
     error_message = "Every alarm must send OK to the same topic as ALARM, so Rootly resolves it."
