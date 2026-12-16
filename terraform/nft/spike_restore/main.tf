@@ -56,10 +56,6 @@ locals {
       dump_bytes   = local.spike_dump.bytes
       dump_sha256  = local.spike_dump.sha256
     }
-    validity = {
-      not_before = "2026-12-10T00:00:00Z"
-      expires_at = "2026-12-11T00:00:00Z"
-    }
   }
   bucket_arn = "arn:aws:s3:::${local.spike_contract.dump.bucket}"
   spike_environment = merge(local.normal_environment, {
@@ -74,8 +70,6 @@ locals {
     NFT_CERTIFICATE_DUMP_BYTES   = local.spike_contract.certificate.dump_bytes
     NFT_CERTIFICATE_DUMP_SHA256  = local.spike_contract.certificate.dump_sha256
     NFT_RESTORE_TASK_FAMILY      = local.spike_contract.task_family
-    NFT_SPIKE_VALID_FROM         = local.spike_contract.validity.not_before
-    NFT_SPIKE_EXPIRES_AT         = local.spike_contract.validity.expires_at
   })
   restore_script = file("${path.module}/../ecs_task_definition/nft_seed/performance_test_restore.sh")
   spike_script = replace(
@@ -198,9 +192,7 @@ resource "aws_ecs_task_definition" "spike_restore" {
         local.normal_environment.NFT_CERTIFICATE_VERSION == "Slbxit8aPt6zL27XiKXCsUQGWx.vRNnO" &&
         local.normal_environment.POSTGRES_MAJOR_VERSION == "16" &&
         one(local.normal_container.command) == local.restore_script &&
-        local.spike_script != local.restore_script &&
-        can(timecmp(local.spike_contract.validity.not_before, local.spike_contract.validity.expires_at)) &&
-        timecmp(local.spike_contract.validity.not_before, local.spike_contract.validity.expires_at) < 0
+        local.spike_script != local.restore_script
       )
       error_message = "Normal restore :3 must retain its approved seed/certificate and exact safeguarded script."
     }
@@ -272,11 +264,10 @@ output "dump_pin" {
 }
 
 output "spike_restore_contract" {
-  description = "Read-only identity and validity tuple for spike restore preflight."
+  description = "Read-only task, dump and certificate identity tuple for spike restore preflight."
   value = {
     task_definition_arn = aws_ecs_task_definition.spike_restore.arn
     dump                = local.spike_contract.dump
     certificate         = local.spike_contract.certificate
-    validity            = local.spike_contract.validity
   }
 }

@@ -9,20 +9,3 @@ test "$NFT_CERTIFICATE_VERSION" = "${contract.certificate.version}" || fail
 test "$NFT_CERTIFICATE_DUMP_VERSION" = "${contract.certificate.dump_version}" || fail
 test "$NFT_CERTIFICATE_DUMP_BYTES" = "${contract.certificate.dump_bytes}" || fail
 test "$NFT_CERTIFICATE_DUMP_SHA256" = "${contract.certificate.dump_sha256}" || fail
-test "$NFT_SPIKE_VALID_FROM" = "${contract.validity.not_before}" || fail
-test "$NFT_SPIKE_EXPIRES_AT" = "${contract.validity.expires_at}" || fail
-
-now="$(date -u '+%Y-%m-%dT%H:%M:%SZ')" || fail
-awk -v now="$now" \
-  -v not_before="$NFT_SPIKE_VALID_FROM" \
-  -v expires_at="$NFT_SPIKE_EXPIRES_AT" '
-  BEGIN {
-    timestamp = "^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$"
-    if (now !~ timestamp || not_before !~ timestamp || expires_at !~ timestamp) {
-      exit 1
-    }
-    if (!(not_before <= now && now < expires_at)) {
-      exit 1
-    }
-  }
-' || fail

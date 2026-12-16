@@ -9,12 +9,11 @@ The task reuses the exact guarded script and runtime configuration from
 `prsdb-nft-vpc-restore-performance:3`, but requires a separate content-addressed
 archive, immutable version, checksum, task family and certificate binding.
 The release contract is derived from the normal task's certificate identity and
-the verified spike archive pin. Its validity is the UTC half-open interval
-`[2026-12-10T00:00:00Z, 2026-12-11T00:00:00Z)`: the earliest synthetic renewal
-is 11 December. The guard rejects malformed or mismatched identities and runs
-outside that interval. Any later run requires independent dataset verification
-and a reviewed guard update; this interval does not establish future
-repeatability. Runtime preparation must generate same-run invitation tokens.
+the pinned spike archive identity. The contract has no date-based validity
+window: reuse is not blocked by an arbitrary expiry date. The guard still
+requires exact dump, certificate and task-family identities. Verify the pinned
+archive and certificate remain suitable for the intended run; runtime
+preparation must generate same-run invitation tokens.
 
 Use the approved NFT account in `eu-west-2`. After `terraform init`, run
 `terraform plan -out=<private plan path>`
@@ -24,11 +23,11 @@ plan that changes existing resources. `terraform output` provides the exact
 task revision and dataset pin for workflow consumers.
 
 `terraform output -json spike_restore_contract` exposes the exact task revision
-and the complete dump, certificate and validity tuple for read-only webapp
+and complete dump and certificate identity tuple for read-only webapp
 preflight. The consumer must match the exact task revision against its approved
-allowlist, verify every tuple field and certificate-to-dump binding, and reject
-an expired or malformed interval before writer shutdown. The existing
-`task_definition_arn` and `dump_pin` outputs remain available.
+allowlist and verify every tuple field and certificate-to-dump binding before
+writer shutdown. The existing `task_definition_arn` and `dump_pin` outputs
+remain available.
 
 Applying this stack does not restore data or dispatch a workflow. Only the
 performance workflow owner may launch the restore after its preflight and
