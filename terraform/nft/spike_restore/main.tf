@@ -194,7 +194,7 @@ resource "aws_ecs_task_definition" "spike_restore" {
         one(local.normal_container.command) == local.restore_script &&
         local.spike_script != local.restore_script
       )
-      error_message = "Normal restore :3 must retain its approved seed/certificate and exact safeguarded script."
+      error_message = "The latest active normal restore task must retain its approved seed/certificate, Postgres version and exact safeguarded script."
     }
   }
 

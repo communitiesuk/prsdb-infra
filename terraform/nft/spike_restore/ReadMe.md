@@ -5,9 +5,11 @@ policy, and the additive `spike-15m-restore` policy on the existing performance
 orchestrator. It does not own services, schedules, queues, database resources,
 the seed bucket, the normal restore task, or existing IAM policies.
 
-The task reuses the exact guarded script and runtime configuration from
-`prsdb-nft-vpc-restore-performance:3`, but requires a separate content-addressed
-archive, immutable version, checksum, task family and certificate binding.
+The task reuses the guarded script and runtime configuration from the latest
+ACTIVE deployed `prsdb-nft-vpc-restore-performance` task family revision, subject
+to the existing seed, certificate, Postgres and script compatibility preconditions.
+It requires a separate content-addressed archive, immutable version, checksum,
+task family and certificate binding.
 The release contract is derived from the normal task's certificate identity and
 the pinned spike archive identity. The contract has no date-based validity
 window: reuse is not blocked by an arbitrary expiry date. The guard still
