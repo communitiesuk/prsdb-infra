@@ -22,6 +22,8 @@ const contract = {
 
 const guardTemplate = fs.readFileSync(path.join(__dirname,
     '../../terraform/nft/spike_restore/spike_identity.sh.tftpl'), 'utf8');
+const spikeTerraform = fs.readFileSync(path.join(__dirname,
+    '../../terraform/nft/spike_restore/main.tf'), 'utf8');
 const guard = guardTemplate
     .replace(/\$\{contract\.([a-z0-9_]+)\.([a-z0-9_]+)\}/g, (_, group, field) => contract[group][field])
     .replace(/\$\{contract\.([a-z0-9_]+)\}/g, (_, field) => contract[field]);
@@ -55,6 +57,13 @@ ${guard}`], {
 }
 
 describe('isolated 15-minute spike restore identity', () => {
+    it('uses the normal restore task family without pinning a revision', () => {
+        const taskDefinition = spikeTerraform.match(
+            /data "aws_ecs_task_definition" "normal_restore" \{\s*task_definition\s*=\s*"([^"]+)"/
+        );
+        expect(taskDefinition?.[1]).toBe('prsdb-nft-vpc-restore-performance');
+    });
+
     it('accepts the pinned identities regardless of the current date', () => {
         expect(guardStatus({TEST_NOW: '2026-12-09T23:59:59Z'})).toBe(0);
         expect(guardStatus({TEST_NOW: '2026-12-16T08:00:00Z'})).toBe(0);

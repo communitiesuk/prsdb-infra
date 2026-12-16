@@ -23,7 +23,7 @@ provider "aws" {
 }
 
 data "aws_ecs_task_definition" "normal_restore" {
-  task_definition = "prsdb-nft-vpc-restore-performance:3"
+  task_definition = "prsdb-nft-vpc-restore-performance"
 }
 
 data "aws_iam_role" "orchestrator" {
