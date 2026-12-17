@@ -304,12 +304,14 @@ resource "aws_wafv2_web_acl" "main" {
             count {}
           }
         }
-        rule_action_override {
-          # Random OAuth callback code/state values can contain "--", which this rule treats as an SQL comment.
-          # The block-sqli-query-outside-oauth-callbacks rule blocks every other match.
-          name = "SQLi_QUERYARGUMENTS"
-          action_to_use {
-            count {}
+        dynamic "rule_action_override" {
+          for_each = local.nft_oauth_exceptions ? [1] : []
+          content {
+            # Random OAuth code/state values can trigger this rule. The later rule blocks other matches.
+            name = "SQLi_QUERYARGUMENTS"
+            action_to_use {
+              count {}
+            }
           }
         }
       }
@@ -663,49 +665,50 @@ resource "aws_wafv2_web_acl" "main" {
     }
   }
 
-  rule {
-    # Labels OAuth callback requests so the following rule can exempt them from SQLi query-argument blocking.
-    name     = "label-oauth-callbacks"
-    priority = 14
+  dynamic "rule" {
+    for_each = local.nft_oauth_exceptions ? [1] : []
+    content {
+      name     = "label-oauth-callbacks"
+      priority = 14
 
-    action {
-      count {}
-    }
+      action {
+        count {}
+      }
 
-    rule_label {
-      name = local.oauth_callback_label
-    }
+      rule_label {
+        name = local.oauth_callback_label
+      }
 
-    statement {
-      and_statement {
-        statement {
-          byte_match_statement {
-            field_to_match {
-              method {}
-            }
-            positional_constraint = "EXACTLY"
-            search_string         = "GET"
-            text_transformation {
-              priority = 0
-              type     = "NONE"
+      statement {
+        and_statement {
+          statement {
+            byte_match_statement {
+              field_to_match {
+                method {}
+              }
+              positional_constraint = "EXACTLY"
+              search_string         = "GET"
+              text_transformation {
+                priority = 0
+                type     = "NONE"
+              }
             }
           }
-        }
-
-        statement {
-          or_statement {
-            dynamic "statement" {
-              for_each = local.oauth_callback_paths
-              content {
-                byte_match_statement {
-                  field_to_match {
-                    uri_path {}
-                  }
-                  positional_constraint = "EXACTLY"
-                  search_string         = statement.value
-                  text_transformation {
-                    priority = 0
-                    type     = "NONE"
+          statement {
+            or_statement {
+              dynamic "statement" {
+                for_each = local.oauth_callback_paths
+                content {
+                  byte_match_statement {
+                    field_to_match {
+                      uri_path {}
+                    }
+                    positional_constraint = "EXACTLY"
+                    search_string         = statement.value
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
                   }
                 }
               }
@@ -713,61 +716,124 @@ resource "aws_wafv2_web_acl" "main" {
           }
         }
       }
-    }
 
-    visibility_config {
-      cloudwatch_metrics_enabled = true
-      metric_name                = "label-oauth-callbacks"
-      sampled_requests_enabled   = true
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "label-oauth-callbacks"
+        sampled_requests_enabled   = true
+      }
     }
   }
 
-  rule {
-    # Must be applied after the SQLi managed rule group, whose SQLi_QUERYARGUMENTS rule is overridden to count.
-    name     = "block-sqli-query-outside-oauth-callbacks"
-    priority = 15
-
-    action {
-      block {}
-    }
-
-    statement {
-      and_statement {
-        statement {
-          label_match_statement {
-            scope = "LABEL"
-            key   = "awswaf:managed:aws:sql-database:SQLi_QueryArguments"
+  dynamic "rule" {
+    for_each = local.nft_oauth_exceptions && var.nft_council_authorize_host != null ? [var.nft_council_authorize_host] : []
+    content {
+      name     = "label-nft-council-authorize"
+      priority = 15
+      action {
+        count {}
+      }
+      rule_label {
+        name = local.oauth_callback_label
+      }
+      statement {
+        and_statement {
+          statement {
+            byte_match_statement {
+              field_to_match {
+                method {}
+              }
+              positional_constraint = "EXACTLY"
+              search_string         = "GET"
+              text_transformation {
+                priority = 0
+                type     = "NONE"
+              }
+            }
+          }
+          statement {
+            byte_match_statement {
+              field_to_match {
+                uri_path {}
+              }
+              positional_constraint = "EXACTLY"
+              search_string         = "/local/internal-access/authorize"
+              text_transformation {
+                priority = 0
+                type     = "NONE"
+              }
+            }
+          }
+          statement {
+            byte_match_statement {
+              field_to_match {
+                single_header {
+                  name = "host"
+                }
+              }
+              positional_constraint = "EXACTLY"
+              search_string         = lower(rule.value)
+              text_transformation {
+                priority = 0
+                type     = "LOWERCASE"
+              }
+            }
+          }
+          statement {
+            ip_set_reference_statement {
+              arn = aws_wafv2_ip_set.performance_runner_cloudfront[0].arn
+            }
           }
         }
+      }
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "label-nft-council-authorize"
+        sampled_requests_enabled   = true
+      }
+    }
+  }
 
-        statement {
-          not_statement {
-            statement {
-              label_match_statement {
-                scope = "LABEL"
-                key   = local.oauth_callback_label
+  dynamic "rule" {
+    for_each = local.nft_oauth_exceptions ? [1] : []
+    content {
+      # Must be applied after the SQLi managed rule group, whose SQLi_QUERYARGUMENTS rule is overridden to count.
+      name     = "block-sqli-query-outside-oauth-callbacks"
+      priority = 16
+
+      action {
+        block {}
+      }
+
+      statement {
+        and_statement {
+          statement {
+            label_match_statement {
+              scope = "LABEL"
+              key   = "awswaf:managed:aws:sql-database:SQLi_QueryArguments"
+            }
+          }
+
+          statement {
+            not_statement {
+              statement {
+                label_match_statement {
+                  scope = "LABEL"
+                  key   = local.oauth_callback_label
+                }
               }
             }
           }
         }
       }
-    }
 
-    visibility_config {
-      cloudwatch_metrics_enabled = true
-      metric_name                = "block-sqli-query-outside-oauth-callbacks"
-      sampled_requests_enabled   = true
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "block-sqli-query-outside-oauth-callbacks"
+        sampled_requests_enabled   = true
+      }
     }
   }
-}
-
-locals {
-  oauth_callback_label = "prsdb:oauth-callback"
-  # OAuth redirect URIs registered by the webapp. Their random code/state query values can trigger SQLi_QUERYARGUMENTS.
-  oauth_callback_paths = [
-    "/login/oauth2/code/one-login",
-    "/local-council/login/oauth2/code/internal-access",
-  ]
 }
 
 resource "aws_wafv2_ip_set" "allowed_ips" {

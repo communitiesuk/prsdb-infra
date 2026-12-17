@@ -385,12 +385,14 @@ resource "aws_wafv2_web_acl" "load_balancer" {
           }
         }
 
-        rule_action_override {
-          # Random OAuth callback code/state values can contain "--", which this rule treats as an SQL comment.
-          # The block-sqli-query-outside-oauth-callbacks rule blocks every other match.
-          name = "SQLi_QUERYARGUMENTS"
-          action_to_use {
-            count {}
+        dynamic "rule_action_override" {
+          for_each = local.nft_oauth_exceptions ? [1] : []
+          content {
+            # Random OAuth code/state values can trigger this rule. The later rule blocks other matches.
+            name = "SQLi_QUERYARGUMENTS"
+            action_to_use {
+              count {}
+            }
           }
         }
       }
@@ -563,49 +565,52 @@ resource "aws_wafv2_web_acl" "load_balancer" {
     }
   }
 
-  rule {
-    # Labels OAuth callback requests so the following rule can exempt them from SQLi query-argument blocking.
-    name     = "label-oauth-callbacks"
-    priority = 11
+  dynamic "rule" {
+    for_each = local.nft_oauth_exceptions ? [1] : []
+    content {
+      # Labels OAuth callback requests so the following rule can exempt them from SQLi query-argument blocking.
+      name     = "label-oauth-callbacks"
+      priority = 11
 
-    action {
-      count {}
-    }
+      action {
+        count {}
+      }
 
-    rule_label {
-      name = local.oauth_callback_label
-    }
+      rule_label {
+        name = local.oauth_callback_label
+      }
 
-    statement {
-      and_statement {
-        statement {
-          byte_match_statement {
-            field_to_match {
-              method {}
-            }
-            positional_constraint = "EXACTLY"
-            search_string         = "GET"
-            text_transformation {
-              priority = 0
-              type     = "NONE"
+      statement {
+        and_statement {
+          statement {
+            byte_match_statement {
+              field_to_match {
+                method {}
+              }
+              positional_constraint = "EXACTLY"
+              search_string         = "GET"
+              text_transformation {
+                priority = 0
+                type     = "NONE"
+              }
             }
           }
-        }
 
-        statement {
-          or_statement {
-            dynamic "statement" {
-              for_each = local.oauth_callback_paths
-              content {
-                byte_match_statement {
-                  field_to_match {
-                    uri_path {}
-                  }
-                  positional_constraint = "EXACTLY"
-                  search_string         = statement.value
-                  text_transformation {
-                    priority = 0
-                    type     = "NONE"
+          statement {
+            or_statement {
+              dynamic "statement" {
+                for_each = local.oauth_callback_paths
+                content {
+                  byte_match_statement {
+                    field_to_match {
+                      uri_path {}
+                    }
+                    positional_constraint = "EXACTLY"
+                    search_string         = statement.value
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
                   }
                 }
               }
@@ -613,98 +618,175 @@ resource "aws_wafv2_web_acl" "load_balancer" {
           }
         }
       }
-    }
 
-    visibility_config {
-      cloudwatch_metrics_enabled = true
-      metric_name                = "label-oauth-callbacks"
-      sampled_requests_enabled   = true
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "label-oauth-callbacks"
+        sampled_requests_enabled   = true
+      }
     }
   }
 
-  rule {
-    # Must be applied after the SQLi managed rule group, whose SQLi_QUERYARGUMENTS rule is overridden to count.
-    name     = "block-sqli-query-outside-oauth-callbacks"
-    priority = 12
-
-    action {
-      block {}
-    }
-
-    statement {
-      and_statement {
-        statement {
-          label_match_statement {
-            scope = "LABEL"
-            key   = "awswaf:managed:aws:sql-database:SQLi_QueryArguments"
+  dynamic "rule" {
+    for_each = local.nft_oauth_exceptions && var.nft_council_authorize_host != null ? [var.nft_council_authorize_host] : []
+    content {
+      name     = "label-nft-council-authorize"
+      priority = 12
+      action {
+        count {}
+      }
+      rule_label {
+        name = local.oauth_callback_label
+      }
+      statement {
+        and_statement {
+          statement {
+            byte_match_statement {
+              field_to_match {
+                method {}
+              }
+              positional_constraint = "EXACTLY"
+              search_string         = "GET"
+              text_transformation {
+                priority = 0
+                type     = "NONE"
+              }
+            }
           }
-        }
-
-        statement {
-          not_statement {
-            statement {
-              label_match_statement {
-                scope = "LABEL"
-                key   = local.oauth_callback_label
+          statement {
+            byte_match_statement {
+              field_to_match {
+                uri_path {}
+              }
+              positional_constraint = "EXACTLY"
+              search_string         = "/local/internal-access/authorize"
+              text_transformation {
+                priority = 0
+                type     = "NONE"
+              }
+            }
+          }
+          statement {
+            byte_match_statement {
+              field_to_match {
+                single_header {
+                  name = "host"
+                }
+              }
+              positional_constraint = "EXACTLY"
+              search_string         = lower(rule.value)
+              text_transformation {
+                priority = 0
+                type     = "LOWERCASE"
+              }
+            }
+          }
+          statement {
+            ip_set_reference_statement {
+              arn = aws_wafv2_ip_set.performance_runner_regional[0].arn
+              ip_set_forwarded_ip_config {
+                header_name       = "X-Forwarded-For"
+                position          = "LAST"
+                fallback_behavior = "NO_MATCH"
               }
             }
           }
         }
+      }
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "label-nft-council-authorize"
+        sampled_requests_enabled   = true
+      }
+    }
+  }
 
-        # The NFT One Login simulator's authorize endpoint, only for the performance runner.
-        dynamic "statement" {
-          for_each = var.environment_name == "nft" && var.simulator_host != null ? [1] : []
-          content {
+  dynamic "rule" {
+    for_each = local.nft_oauth_exceptions ? [1] : []
+    content {
+      # Must be applied after the SQLi managed rule group, whose SQLi_QUERYARGUMENTS rule is overridden to count.
+      name     = "block-sqli-query-outside-oauth-callbacks"
+      priority = 13
+
+      action {
+        block {}
+      }
+
+      statement {
+        and_statement {
+          statement {
+            label_match_statement {
+              scope = "LABEL"
+              key   = "awswaf:managed:aws:sql-database:SQLi_QueryArguments"
+            }
+          }
+
+          statement {
             not_statement {
               statement {
-                and_statement {
-                  statement {
-                    byte_match_statement {
-                      field_to_match {
-                        method {}
-                      }
-                      positional_constraint = "EXACTLY"
-                      search_string         = "GET"
-                      text_transformation {
-                        priority = 0
-                        type     = "NONE"
-                      }
-                    }
-                  }
+                label_match_statement {
+                  scope = "LABEL"
+                  key   = local.oauth_callback_label
+                }
+              }
+            }
+          }
 
-                  statement {
-                    byte_match_statement {
-                      field_to_match {
-                        uri_path {}
-                      }
-                      positional_constraint = "EXACTLY"
-                      search_string         = "/authorize"
-                      text_transformation {
-                        priority = 0
-                        type     = "NONE"
-                      }
-                    }
-                  }
-
-                  statement {
-                    byte_match_statement {
-                      field_to_match {
-                        single_header {
-                          name = "host"
+          # The NFT One Login simulator's authorize endpoint, only for the performance runner.
+          dynamic "statement" {
+            for_each = var.environment_name == "nft" && var.simulator_host != null ? [1] : []
+            content {
+              not_statement {
+                statement {
+                  and_statement {
+                    statement {
+                      byte_match_statement {
+                        field_to_match {
+                          method {}
+                        }
+                        positional_constraint = "EXACTLY"
+                        search_string         = "GET"
+                        text_transformation {
+                          priority = 0
+                          type     = "NONE"
                         }
                       }
-                      positional_constraint = "EXACTLY"
-                      search_string         = var.simulator_host
-                      text_transformation {
-                        priority = 0
-                        type     = "LOWERCASE"
+                    }
+
+                    statement {
+                      byte_match_statement {
+                        field_to_match {
+                          uri_path {}
+                        }
+                        positional_constraint = "EXACTLY"
+                        search_string         = "/authorize"
+                        text_transformation {
+                          priority = 0
+                          type     = "NONE"
+                        }
                       }
                     }
-                  }
 
-                  statement {
-                    ip_set_reference_statement {
-                      arn = aws_wafv2_ip_set.performance_runner_regional[0].arn
+                    statement {
+                      byte_match_statement {
+                        field_to_match {
+                          single_header {
+                            name = "host"
+                          }
+                        }
+                        positional_constraint = "EXACTLY"
+                        search_string         = var.simulator_host
+                        text_transformation {
+                          priority = 0
+                          type     = "LOWERCASE"
+                        }
+                      }
+                    }
+
+                    statement {
+                      ip_set_reference_statement {
+                        arn = aws_wafv2_ip_set.performance_runner_regional[0].arn
+                      }
                     }
                   }
                 }
@@ -713,12 +795,12 @@ resource "aws_wafv2_web_acl" "load_balancer" {
           }
         }
       }
-    }
 
-    visibility_config {
-      cloudwatch_metrics_enabled = true
-      metric_name                = "block-sqli-query-outside-oauth-callbacks"
-      sampled_requests_enabled   = true
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "block-sqli-query-outside-oauth-callbacks"
+        sampled_requests_enabled   = true
+      }
     }
   }
 }

@@ -80,7 +80,7 @@ jobs:
       # this means any other hotfixes made on prod will not be applied by this workflow
       terraform-targets: module.frontdoor.aws_cloudfront_distribution.main
       refresh-task-definitions: false
-    secrets: inherit # pragma: allowlist secret
+    secrets: inherit
 
   notify-manual-variable-update:
     name: Warn to update variable manually
