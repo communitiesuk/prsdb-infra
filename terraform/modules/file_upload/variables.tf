@@ -12,6 +12,11 @@ variable "webapp_task_execution_role_name" {
   type        = string
 }
 
+variable "webapp_origins" {
+  description = "Origins of the webapp, which browsers upload certificate files to the quarantine bucket from"
+  type        = list(string)
+}
+
 variable "async_worker_ecs_task_role_name" {
   description = "Name of the async worker ECS task role, which processes scan results from the scan result queue"
   type        = string
