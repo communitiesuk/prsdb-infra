@@ -2,28 +2,50 @@ const fs = require('fs');
 const path = require('path');
 const {spawnSync} = require('child_process');
 
-const contract = {
-    task_family: 'prsdb-nft-vpc-restore-spike-15m',
-    dump: {
-        bucket: 'prsdb-seed-data-nft',
-        key: 'spike-seeds/pdjb-554/68c3b3e557183b82f2b1cb62fb138f1237eb385ee2b183036ec627c8a6d859af/seed-data.dump',
-        version: 'zv2WNRUtLyGKfdMKVPj97DbkEOV91zfo', // pragma: allowlist secret
-        bytes: '1640429632',
-        sha256: '68c3b3e557183b82f2b1cb62fb138f1237eb385ee2b183036ec627c8a6d859af', // pragma: allowlist secret
-    },
-    certificate: {
-        key: 'seeding/certificate_template.png',
-        version: 'Slbxit8aPt6zL27XiKXCsUQGWx.vRNnO',
-        dump_version: 'zv2WNRUtLyGKfdMKVPj97DbkEOV91zfo', // pragma: allowlist secret
-        dump_bytes: '1640429632',
-        dump_sha256: '68c3b3e557183b82f2b1cb62fb138f1237eb385ee2b183036ec627c8a6d859af', // pragma: allowlist secret
-    },
-};
-
 const guardTemplate = fs.readFileSync(path.join(__dirname,
     '../../terraform/nft/spike_restore/spike_identity.sh.tftpl'), 'utf8');
 const spikeTerraform = fs.readFileSync(path.join(__dirname,
     '../../terraform/nft/spike_restore/main.tf'), 'utf8');
+
+function terraformValue(source, pattern, description) {
+    const match = source.match(pattern);
+    if (!match) throw new Error(`Could not read ${description} from spike restore Terraform`);
+    return match[1];
+}
+
+const taskFamily = terraformValue(spikeTerraform, /^\s*family\s*=\s*"([^"]+)"/m, 'task family');
+const normalTaskFamily = terraformValue(spikeTerraform,
+    /data "aws_ecs_task_definition" "normal_restore" \{\s*task_definition\s*=\s*"([^"]+)"/,
+    'normal task family');
+const dumpSha256 = terraformValue(spikeTerraform, /spike_dump_sha256\s*=\s*"([^"]+)"/, 'spike dump SHA-256');
+const spikeDumpBlock = terraformValue(spikeTerraform, /spike_dump\s*=\s*\{([\s\S]*?)\n  \}/, 'spike dump block');
+const dumpKeyTemplate = terraformValue(spikeDumpBlock, /key\s*=\s*"([^"]+)"/, 'spike dump key');
+const dumpVersion = terraformValue(spikeDumpBlock, /version\s*=\s*"([^"]+)"/, 'spike dump version');
+const dumpBytes = terraformValue(spikeDumpBlock, /bytes\s*=\s*"([^"]+)"/, 'spike dump size');
+const normalDumpBucket = terraformValue(spikeTerraform,
+    /local\.normal_environment\.NFT_DUMP_BUCKET\s*==\s*"([^"]+)"/, 'normal dump bucket');
+const normalCertificateKey = terraformValue(spikeTerraform,
+    /local\.normal_environment\.NFT_CERTIFICATE_KEY\s*==\s*"([^"]+)"/, 'normal certificate key');
+const normalCertificateVersion = terraformValue(spikeTerraform,
+    /local\.normal_environment\.NFT_CERTIFICATE_VERSION\s*==\s*"([^"]+)"/, 'normal certificate version');
+const contract = {
+    task_family: taskFamily,
+    dump: {
+        bucket: normalDumpBucket,
+        key: dumpKeyTemplate.replace('${local.spike_dump_sha256}', dumpSha256),
+        version: dumpVersion,
+        bytes: dumpBytes,
+        sha256: dumpSha256,
+    },
+    certificate: {
+        key: normalCertificateKey,
+        version: normalCertificateVersion,
+        dump_version: dumpVersion,
+        dump_bytes: dumpBytes,
+        dump_sha256: dumpSha256,
+    },
+};
+
 const guard = guardTemplate
     .replace(/\$\{contract\.([a-z0-9_]+)\.([a-z0-9_]+)\}/g, (_, group, field) => contract[group][field])
     .replace(/\$\{contract\.([a-z0-9_]+)\}/g, (_, field) => contract[field]);
@@ -40,13 +62,11 @@ const environment = {
     NFT_CERTIFICATE_DUMP_VERSION: contract.certificate.dump_version,
     NFT_CERTIFICATE_DUMP_BYTES: contract.certificate.dump_bytes,
     NFT_CERTIFICATE_DUMP_SHA256: contract.certificate.dump_sha256,
-    TEST_NOW: '2026-12-16T08:00:00Z',
 };
 
 function guardStatus(overrides = {}) {
     const result = spawnSync('bash', ['-c', `set -eu
 fail() { exit 1; }
-date() { printf '%s\\n' "$TEST_NOW"; }
 ${guard}`], {
         env: {...process.env, ...environment, ...overrides},
         encoding: 'utf8',
@@ -58,18 +78,15 @@ ${guard}`], {
 
 describe('isolated 15-minute spike restore identity', () => {
     it('uses the normal restore task family without pinning a revision', () => {
-        const taskDefinition = spikeTerraform.match(
-            /data "aws_ecs_task_definition" "normal_restore" \{\s*task_definition\s*=\s*"([^"]+)"/
-        );
-        expect(taskDefinition?.[1]).toBe('prsdb-nft-vpc-restore-performance');
+        expect(normalTaskFamily).toBe('prsdb-nft-vpc-restore-performance');
+        expect(spikeTerraform).not.toMatch(/normal_environment\.NFT_DUMP_VERSION\s*==/);
     });
 
-    it('accepts the pinned identities regardless of the current date', () => {
-        expect(guardStatus({TEST_NOW: '2026-12-09T23:59:59Z'})).toBe(0);
-        expect(guardStatus({TEST_NOW: '2026-12-16T08:00:00Z'})).toBe(0);
+    it('accepts the pinned identity tuple', () => {
+        expect(guardStatus()).toBe(0);
     });
 
-    it.each(Object.keys(environment).filter(key => key !== 'TEST_NOW'))(
+    it.each(Object.keys(environment))(
         'refuses a changed %s without running AWS or database commands', key => {
             expect(guardStatus({[key]: 'not-the-approved-value'})).toBe(1);
         }

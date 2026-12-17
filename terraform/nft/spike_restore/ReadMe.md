@@ -9,7 +9,7 @@ The task reuses the guarded script and runtime configuration from the latest
 ACTIVE deployed `prsdb-nft-vpc-restore-performance` task family revision, subject
 to the existing seed, certificate, Postgres and script compatibility preconditions.
 It requires a separate content-addressed archive, immutable version, checksum,
-task family and certificate binding.
+task family and versioned certificate identity.
 The release contract is derived from the normal task's certificate identity and
 the pinned spike archive identity. The contract has no date-based validity
 window: reuse is not blocked by an arbitrary expiry date. The guard still
@@ -25,11 +25,20 @@ plan that changes existing resources. `terraform output` provides the exact
 task revision and dataset pin for workflow consumers.
 
 `terraform output -json spike_restore_contract` exposes the exact task revision
-and complete dump and certificate identity tuple for read-only webapp
-preflight. The consumer must match the exact task revision against its approved
-allowlist and verify every tuple field and certificate-to-dump binding before
-writer shutdown. The existing `task_definition_arn` and `dump_pin` outputs
-remain available.
+and dump and certificate tuple for read-only webapp preflight. The consumer
+matches the task revision and checks tuple fields, including equality between
+the dump identity and `certificate.dump_*`, and confirms the explicit
+certificate object version exists before writer shutdown. This equality is an
+assertion, not independent evidence that the certificate was used to create
+this archive: the available address-correction manifest records the archive
+identity and correction but contains no certificate identity. Do not treat the
+contract as proof of certificate-to-dump provenance. Its existing schema is
+preserved for the webapp consumer. The `task_definition_arn` and `dump_pin`
+outputs remain available.
+
+For an offline mocked Terraform plan that checks the generated task guard and
+contract, run `node test/terraform/spike_restore_test.cjs` from the repository
+root after initializing this Terraform root with `terraform init -backend=false`.
 
 Applying this stack does not restore data or dispatch a workflow. Only the
 performance workflow owner may launch the restore after its preflight and

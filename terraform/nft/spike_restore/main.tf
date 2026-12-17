@@ -26,6 +26,10 @@ data "aws_ecs_task_definition" "normal_restore" {
   task_definition = "prsdb-nft-vpc-restore-performance"
 }
 
+data "aws_kms_key" "seed_data" {
+  key_id = "alias/seed-data-encryption-nft"
+}
+
 data "aws_iam_role" "orchestrator" {
   name = "nft-performance-test-orchestrator-access"
 }
@@ -33,7 +37,7 @@ data "aws_iam_role" "orchestrator" {
 locals {
   account_id       = "448120078528"
   family           = "prsdb-nft-vpc-restore-spike-15m"
-  seed_kms_key_arn = "arn:aws:kms:eu-west-2:448120078528:key/945ffde8-b667-4da3-bfe1-ab53a3bf188c"
+  seed_kms_key_arn = data.aws_kms_key.seed_data.arn
   normal_container = one(jsondecode(data.aws_ecs_task_definition.normal_restore.container_definitions))
   normal_environment = {
     for entry in local.normal_container.environment : entry.name => entry.value
@@ -49,6 +53,7 @@ locals {
   spike_contract = {
     task_family = local.family
     dump        = local.spike_dump
+    # Keep the consumer schema, but these copied dump fields are an assertion, not manifest-backed provenance.
     certificate = {
       key          = local.normal_environment.NFT_CERTIFICATE_KEY
       version      = local.normal_environment.NFT_CERTIFICATE_VERSION
@@ -187,14 +192,13 @@ resource "aws_ecs_task_definition" "spike_restore" {
       condition = (
         local.normal_environment.NFT_DUMP_BUCKET == "prsdb-seed-data-nft" &&
         local.normal_environment.NFT_DUMP_KEY == "seed-data.dump" &&
-        local.normal_environment.NFT_DUMP_VERSION == "B0Kvb0C8MyG0z0_tzexOWst_DG4OW9jl" &&
         local.normal_environment.NFT_CERTIFICATE_KEY == "seeding/certificate_template.png" &&
         local.normal_environment.NFT_CERTIFICATE_VERSION == "Slbxit8aPt6zL27XiKXCsUQGWx.vRNnO" &&
         local.normal_environment.POSTGRES_MAJOR_VERSION == "16" &&
         one(local.normal_container.command) == local.restore_script &&
         local.spike_script != local.restore_script
       )
-      error_message = "The latest active normal restore task must retain its approved seed/certificate, Postgres version and exact safeguarded script."
+      error_message = "The latest active normal restore task must retain its approved seed location, certificate, Postgres version and exact safeguarded script."
     }
   }
 
@@ -222,29 +226,6 @@ data "aws_iam_policy_document" "orchestrator" {
       values   = ["ecs-tasks.amazonaws.com"]
     }
   }
-  statement {
-    actions   = ["s3:GetObjectVersion"]
-    resources = ["${local.bucket_arn}/${local.spike_contract.dump.key}"]
-    condition {
-      test     = "StringEquals"
-      variable = "s3:VersionId"
-      values   = [local.spike_contract.dump.version]
-    }
-  }
-  statement {
-    actions   = ["kms:Decrypt"]
-    resources = [local.seed_kms_key_arn]
-    condition {
-      test     = "StringEquals"
-      variable = "kms:ViaService"
-      values   = ["s3.eu-west-2.amazonaws.com"]
-    }
-    condition {
-      test     = "StringEquals"
-      variable = "kms:EncryptionContext:aws:s3:arn"
-      values   = ["${local.bucket_arn}/${local.spike_contract.dump.key}"]
-    }
-  }
 }
 
 resource "aws_iam_role_policy" "spike_orchestrator" {
@@ -264,7 +245,7 @@ output "dump_pin" {
 }
 
 output "spike_restore_contract" {
-  description = "Read-only task, dump and certificate identity tuple for spike restore preflight."
+  description = "Read-only task, dump and certificate tuple; certificate-to-dump association is asserted, not independently verified."
   value = {
     task_definition_arn = aws_ecs_task_definition.spike_restore.arn
     dump                = local.spike_contract.dump
