@@ -108,6 +108,7 @@ module "frontdoor" {
   url_rewriter_extra_exceptions = ["local"]
   ip_allowlist                  = local.ip_allowlist
   simulator_host                = local.load_balancer_domain_name
+  nft_council_authorize_host    = local.search_landlord_host
   simulator_allowed_ips = concat(
     local.ip_allowlist,
     module.networking.nat_gateway_ip == null ? [] : ["${module.networking.nat_gateway_ip}/32"]
