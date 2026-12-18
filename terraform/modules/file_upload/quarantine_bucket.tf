@@ -7,6 +7,17 @@ module "quarantine_bucket" {
   kms_key_arn                        = aws_kms_key.quarantine_bucket_encryption_key.arn
 }
 
+resource "aws_s3_bucket_cors_configuration" "quarantine_bucket" {
+  bucket = module.quarantine_bucket.bucket
+
+  cors_rule {
+    allowed_methods = ["POST"]
+    allowed_origins = var.webapp_origins
+    allowed_headers = ["*"]
+    max_age_seconds = 3600
+  }
+}
+
 resource "aws_kms_key" "quarantine_bucket_encryption_key" {
   description         = "Quarantine bucket encryption key"
   enable_key_rotation = true
@@ -26,10 +37,18 @@ data "aws_iam_policy_document" "upload_to_quarantine" {
       "s3:GetObject",
       "s3:GetObjectTagging",
       "s3:DeleteObject",
+      "s3:DeleteObjectVersion",
     ]
     resources = [
       "${module.quarantine_bucket.bucket_arn}/*",
     ]
+  }
+
+  statement {
+    # Without this, S3 returns 403 rather than 404 for an upload that doesn't exist
+    sid       = "ListQuarantine"
+    actions   = ["s3:ListBucket"]
+    resources = [module.quarantine_bucket.bucket_arn]
   }
 
   statement {

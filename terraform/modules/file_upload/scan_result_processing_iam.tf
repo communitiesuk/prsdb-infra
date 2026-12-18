@@ -38,8 +38,16 @@ data "aws_iam_policy_document" "process_scanned_files" {
       "s3:GetObjectTagging",
       "s3:GetObjectVersionTagging",
       "s3:DeleteObject",
+      "s3:DeleteObjectVersion",
     ]
     resources = ["${module.quarantine_bucket.bucket_arn}/*"]
+  }
+
+  statement {
+    # Without this, S3 returns 403 rather than 404 for a version that no longer exists
+    sid       = "ListQuarantinedFiles"
+    actions   = ["s3:ListBucket"]
+    resources = [module.quarantine_bucket.bucket_arn]
   }
 
   statement {

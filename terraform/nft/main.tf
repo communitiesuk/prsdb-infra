@@ -299,6 +299,7 @@ module "file_upload" {
   source                           = "../modules/file_upload"
   environment_name                 = local.environment_name
   webapp_task_execution_role_name  = module.ecr.webapp_ecs_task_role_name
+  webapp_origins                   = ["https://${local.app_host}"]
   async_worker_ecs_task_role_name  = module.ecr.async_worker_ecs_task_role_name
   non_critical_alarm_sns_topic_arn = one(module.monitoring[*].non_critical_alarm_sns_topic_arn)
 }
