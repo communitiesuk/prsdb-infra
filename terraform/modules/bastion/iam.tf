@@ -20,6 +20,28 @@ resource "aws_iam_role_policy_attachment" "ssm_bastion_attachment" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
+# tfsec:ignore:aws-iam-no-policy-wildcards
+data "aws_iam_policy_document" "ssm_bastion_s3" {
+  statement {
+    effect  = "Allow"
+    actions = ["s3:GetObject"]
+    resources = [
+      "arn:aws:s3:::amazon-ssm-${data.aws_region.current.region}/*",
+      "arn:aws:s3:::aws-ssm-${data.aws_region.current.region}/*",
+      "arn:aws:s3:::patch-baseline-snapshot-${data.aws_region.current.region}/*",
+      # Each region's patch manager bucket has a different suffix
+      "arn:aws:s3:::aws-patch-manager-eu-west-2-902a2bc74/*",
+    ]
+  }
+}
+
+resource "aws_iam_role_policy" "ssm_bastion_s3" {
+  name = "bastion-ssm-s3-policy-${var.environment_name}"
+  role = aws_iam_role.ssm_bastion.id
+
+  policy = data.aws_iam_policy_document.ssm_bastion_s3.json
+}
+
 resource "aws_iam_instance_profile" "ssm_bastion" {
   name = "${var.environment_name}-bastion-instance-profile"
   role = aws_iam_role.ssm_bastion.name
