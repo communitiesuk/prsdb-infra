@@ -36,22 +36,52 @@ resource "aws_cloudwatch_log_metric_filter" "root_account_usage" {
   }
 }
 
+locals {
+  unauthorized_api_calls_ignored_role_names = [
+    "WizAccess-Role",
+    "github-actions-terraform-admin",
+    "aws-reserved/sso.amazonaws.com/*",
+    "${var.environment_name}-read-only-investigator",
+    "aws-service-role/config.amazonaws.com/AWSServiceRoleForConfig",
+  ]
+  request_bucket_name            = "$.requestParameters.bucketName"
+  caller_account_id              = "$.userIdentity.accountId"
+  file_upload_bucket_names_regex = "%^prsdb-uploaded-files-${var.environment_name}$|^prsdb-quarantine-${var.environment_name}$%"
+  unauthorized_api_calls_clauses = [
+    "($.errorCode=UnauthorizedOperation||$.errorCode=AccessDenied)",
+    "($.userAgent NOT EXISTS||$.userAgent!=\"[Amazon CloudFront]\")",
+  ]
+  unauthorized_api_calls_metric_name = "unauthorized-api-calls-${var.environment_name}"
+}
+
+# Filter patterns are limited to 1024 characters, so unauthorized API calls are split across two filters by whether the
+# event has a session issuer, and each pattern is joined without whitespace
 resource "aws_cloudwatch_log_metric_filter" "unauthorized_api_calls" {
   log_group_name = module.cloudtrail_cloudwatch_group.name
   name           = "unauthorized-api-calls-${var.environment_name}"
-  pattern        = <<EOT
-    {(($.errorCode = UnauthorizedOperation) ||
-      ($.errorCode = AccessDenied)) &&
-     (($.userAgent NOT EXISTS) || ($.userAgent != "[Amazon CloudFront]")) &&
-     ((${local.session_issuer_arn} NOT EXISTS) ||
-      ((${local.session_issuer_arn} != "${local.account_role_arn_prefix}/WizAccess-Role") &&
-       (${local.session_issuer_arn} != "${local.account_role_arn_prefix}/github-actions-terraform-admin") &&
-       (${local.session_issuer_arn} != "${local.account_role_arn_prefix}/aws-reserved/sso.amazonaws.com/*") &&
-       (${local.session_issuer_arn} != "${local.account_role_arn_prefix}/${var.environment_name}-read-only-investigator")))}
-  EOT
+  # The ignored role clause also limits this filter to events with a session issuer
+  pattern = "{${join("&&", concat(local.unauthorized_api_calls_clauses, [
+    "(${join("&&", [for name in local.unauthorized_api_calls_ignored_role_names : "(${local.session_issuer_arn}!=\"${local.account_role_arn_prefix}/${name}\")"])})",
+    "((${local.session_issuer_arn}!=\"${local.account_role_arn_prefix}/${var.environment_name}-bastion-role\")||(${local.request_bucket_name} NOT EXISTS)||(${local.request_bucket_name}!=\"amazon-ssm-${data.aws_region.current.region}\")||($.eventName!=\"HeadBucket\"))",
+  ]))}}"
 
   metric_transformation {
-    name      = "unauthorized-api-calls-${var.environment_name}"
+    name      = local.unauthorized_api_calls_metric_name
+    namespace = "LogMetrics"
+    value     = "1"
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "unauthorized_api_calls_without_session_issuer" {
+  log_group_name = module.cloudtrail_cloudwatch_group.name
+  name           = "unauthorized-api-calls-without-session-issuer-${var.environment_name}"
+  pattern = "{${join("&&", concat(local.unauthorized_api_calls_clauses, [
+    "(${local.session_issuer_arn} NOT EXISTS)",
+    "((${local.request_bucket_name} NOT EXISTS)||(${local.request_bucket_name}!=${local.file_upload_bucket_names_regex})||(${local.caller_account_id} NOT EXISTS)||(${local.caller_account_id}!=\"anonymous\"))",
+  ]))}}"
+
+  metric_transformation {
+    name      = local.unauthorized_api_calls_metric_name
     namespace = "LogMetrics"
     value     = "1"
   }

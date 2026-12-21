@@ -1,0 +1,11 @@
+test "$NFT_DUMP_BUCKET" = "${contract.dump.bucket}" || fail
+test "$NFT_DUMP_KEY" = "${contract.dump.key}" || fail
+test "$NFT_DUMP_VERSION" = "${contract.dump.version}" || fail
+test "$NFT_DUMP_BYTES" = "${contract.dump.bytes}" || fail
+test "$NFT_DUMP_SHA256" = "${contract.dump.sha256}" || fail
+test "$NFT_RESTORE_TASK_FAMILY" = "${contract.task_family}" || fail
+test "$NFT_CERTIFICATE_KEY" = "${contract.certificate.key}" || fail
+test "$NFT_CERTIFICATE_VERSION" = "${contract.certificate.version}" || fail
+test "$NFT_CERTIFICATE_DUMP_VERSION" = "${contract.certificate.dump_version}" || fail
+test "$NFT_CERTIFICATE_DUMP_BYTES" = "${contract.certificate.dump_bytes}" || fail
+test "$NFT_CERTIFICATE_DUMP_SHA256" = "${contract.certificate.dump_sha256}" || fail

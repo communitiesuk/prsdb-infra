@@ -4,12 +4,12 @@ data "aws_caller_identity" "current" {}
 
 locals {
   nft_restore_task_family              = "prsdb-nft-vpc-restore-performance"
-  nft_restore_dump_version             = ".pGtD.bGGLEZEER1T3UHCKDVryr_gpFU"
+  nft_restore_dump_version             = "B0Kvb0C8MyG0z0_tzexOWst_DG4OW9jl"
   nft_restore_certificate_key          = "seeding/certificate_template.png"
   nft_restore_certificate_version      = "Slbxit8aPt6zL27XiKXCsUQGWx.vRNnO"
-  nft_restore_certificate_dump_version = ".pGtD.bGGLEZEER1T3UHCKDVryr_gpFU"
-  nft_restore_certificate_dump_bytes   = "1063214910"
-  nft_restore_certificate_dump_sha256  = "e0b6239d8d0be5a6b35209b34756e436073bd9392bbce2bee26c44ddfede88b0" # pragma: allowlist secret
+  nft_restore_certificate_dump_version = "B0Kvb0C8MyG0z0_tzexOWst_DG4OW9jl"
+  nft_restore_certificate_dump_bytes   = "1640309150"
+  nft_restore_certificate_dump_sha256  = "768c5693c8954a55a15a2c48c2788e9339a711c0767437c680ae9a230b4d6564" # pragma: allowlist secret
   nft_restore_db_host                  = split(":", split("/", var.database_url)[0])[0]
   nft_restore_db_port                  = split(":", split("/", var.database_url)[0])[1]
   nft_restore_db_name                  = split("/", var.database_url)[1]
@@ -165,8 +165,8 @@ resource "aws_ecs_task_definition" "nft_restore" {
         { name = "NFT_DUMP_BUCKET", value = module.nft_seed_bucket.bucket },
         { name = "NFT_DUMP_KEY", value = "seed-data.dump" },
         { name = "NFT_DUMP_VERSION", value = local.nft_restore_dump_version },
-        { name = "NFT_DUMP_BYTES", value = "1063214910" },
-        { name = "NFT_DUMP_SHA256", value = "e0b6239d8d0be5a6b35209b34756e436073bd9392bbce2bee26c44ddfede88b0" }, # pragma: allowlist secret
+        { name = "NFT_DUMP_BYTES", value = "1640309150" },
+        { name = "NFT_DUMP_SHA256", value = "768c5693c8954a55a15a2c48c2788e9339a711c0767437c680ae9a230b4d6564" }, # pragma: allowlist secret
         { name = "NFT_CERTIFICATE_KEY", value = local.nft_restore_certificate_key },
         { name = "NFT_CERTIFICATE_VERSION", value = local.nft_restore_certificate_version },
         { name = "NFT_CERTIFICATE_DUMP_VERSION", value = local.nft_restore_certificate_dump_version },
