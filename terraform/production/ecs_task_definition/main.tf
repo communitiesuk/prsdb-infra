@@ -226,6 +226,12 @@ locals {
       name  = "SCAN_RESULT_QUEUE_NAME"
       value = var.file_upload_buckets_created ? data.aws_ssm_parameter.scan_result_queue_name[0].value : ""
     },
+    {
+      # TODO PDJB-2540: Temporary workaround until we remove this functionality from the WebApp
+      # Notify's smoke test address accepts virus scan monitoring emails without sending them
+      name  = "EMAILNOTIFICATIONS_SUPPORTEMAIL"
+      value = "simulate-delivered@notifications.service.gov.uk"
+    },
   ]
   common_secrets = [
     {
