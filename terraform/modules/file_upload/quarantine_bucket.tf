@@ -7,17 +7,6 @@ module "quarantine_bucket" {
   kms_key_arn                        = aws_kms_key.quarantine_bucket_encryption_key.arn
 }
 
-resource "aws_s3_bucket_cors_configuration" "quarantine_bucket" {
-  bucket = module.quarantine_bucket.bucket
-
-  cors_rule {
-    allowed_methods = ["POST"]
-    allowed_origins = var.webapp_origins
-    allowed_headers = ["*"]
-    max_age_seconds = 3600
-  }
-}
-
 resource "aws_kms_key" "quarantine_bucket_encryption_key" {
   description         = "Quarantine bucket encryption key"
   enable_key_rotation = true
