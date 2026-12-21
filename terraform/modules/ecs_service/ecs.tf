@@ -2,8 +2,11 @@ resource "aws_ecs_cluster" "main" {
   name = "${var.environment_name}-app"
 
   setting {
-    name  = "containerInsights"
-    value = "enabled"
+    name = "containerInsights"
+    # tfsec v1.28.11 only recognises "enabled", but "enhanced" includes all standard Container Insights metrics.
+    # https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ecs_cluster#setting-block
+    # https://docs.aws.amazon.com/AmazonECS/latest/APIReference/API_ClusterSetting.html
+    value = "enhanced" #tfsec:ignore:aws-ecs-enable-container-insight
   }
 }
 

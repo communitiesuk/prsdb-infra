@@ -190,10 +190,6 @@ data "aws_ssm_parameter" "sentry_uptime_monitor_id" {
   name = "${local.environment_name}-prsdb-sentry-uptime-monitor-id"
 }
 
-data "aws_ssm_parameter" "beta_feedback_team_email_address" {
-  name = "${local.environment_name}-prsdb-beta-feedback-team-email-address"
-}
-
 data "aws_ssm_parameter" "annual_payment_amount_in_pence" {
   name = "${local.environment_name}-prsdb-gov-uk-pay-annual-payment-amount-in-pence"
 }

@@ -1,14 +1,18 @@
 # Allows the webapp ECS task role to publish JVM/process metrics to CloudWatch
-# via Micrometer's CloudWatch registry, and to read infrastructure metrics back via
-# GetMetricStatistics to power the System Operator dashboard.
-# Neither cloudwatch:PutMetricData nor cloudwatch:GetMetricStatistics supports
-# resource-level permissions, so a wildcard is required.
+# via Micrometer and read metrics for the System Operator dashboards.
+# Only GetDashboard supports resource-level permissions, so a wildcard is required elsewhere.
 # See https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudwatch.html
 # tfsec:ignore:aws-iam-no-policy-wildcards
 data "aws_iam_policy_document" "webapp_publish_cloudwatch_metrics" {
   statement {
-    actions   = ["cloudwatch:PutMetricData", "cloudwatch:GetMetricStatistics"]
+    actions   = ["cloudwatch:PutMetricData", "cloudwatch:GetMetricStatistics", "cloudwatch:GetMetricWidgetImage"]
     resources = ["*"]
+    effect    = "Allow"
+  }
+
+  statement {
+    actions   = ["cloudwatch:GetDashboard"]
+    resources = [aws_cloudwatch_dashboard.system_health_overview.dashboard_arn]
     effect    = "Allow"
   }
 }
