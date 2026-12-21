@@ -20,6 +20,14 @@ resource "aws_iam_role_policy_attachment" "ssm_bastion_attachment" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
+locals {
+  # AWS gives each region's patch manager bucket a different suffix
+  patch_manager_bucket_names = {
+    "eu-west-1" = "aws-patch-manager-eu-west-1-5522fb710"
+    "eu-west-2" = "aws-patch-manager-eu-west-2-902a2bc74"
+  }
+}
+
 # tfsec:ignore:aws-iam-no-policy-wildcards
 data "aws_iam_policy_document" "ssm_bastion_s3" {
   statement {
@@ -29,8 +37,7 @@ data "aws_iam_policy_document" "ssm_bastion_s3" {
       "arn:aws:s3:::amazon-ssm-${data.aws_region.current.region}/*",
       "arn:aws:s3:::aws-ssm-${data.aws_region.current.region}/*",
       "arn:aws:s3:::patch-baseline-snapshot-${data.aws_region.current.region}/*",
-      # Each region's patch manager bucket has a different suffix
-      "arn:aws:s3:::aws-patch-manager-eu-west-2-902a2bc74/*",
+      "arn:aws:s3:::${local.patch_manager_bucket_names[data.aws_region.current.region]}/*",
     ]
   }
 }
