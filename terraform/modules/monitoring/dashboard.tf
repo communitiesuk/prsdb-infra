@@ -2,6 +2,7 @@ locals {
   # If the dashboard is created before the ECS service, use the names Terraform will give the cluster and service.
   dashboard_cluster = coalesce(var.ecs_cluster_name, "${var.environment_name}-app")
   dashboard_service = coalesce(var.ecs_service_name, "${var.environment_name}-app")
+  web_task_search   = "{ECS/ContainerInsights,ClusterName,ServiceName,TaskId} ClusterName=\"${local.dashboard_cluster}\" ServiceName=\"${local.dashboard_service}\""
   queue_prefix      = "${var.environment_name}-prsdb"
 
   system_health_graphs = [
@@ -67,7 +68,11 @@ locals {
       period = 300
       stat   = "Average"
       metrics = [
-        ["AWS/ECS", "CPUUtilization", "ClusterName", local.dashboard_cluster, "ServiceName", local.dashboard_service, { label = "Service CPU" }]
+        ["AWS/ECS", "CPUUtilization", "ClusterName", local.dashboard_cluster, "ServiceName", local.dashboard_service, { label = "Service average" }],
+        [{
+          expression = "SEARCH('${local.web_task_search} MetricName=\"TaskCpuUtilization\"', 'Average', 300)"
+          label      = "Task $${PROP('Dim.TaskId')}"
+        }]
       ]
       }, var.webapp_scaling_cpu_target == null ? {} : {
       annotations = { horizontal = [{ value = var.webapp_scaling_cpu_target, label = "CPU scaling target" }] }
@@ -77,7 +82,11 @@ locals {
       period = 300
       stat   = "Average"
       metrics = [
-        ["AWS/ECS", "MemoryUtilization", "ClusterName", local.dashboard_cluster, "ServiceName", local.dashboard_service, { label = "Service memory" }]
+        ["AWS/ECS", "MemoryUtilization", "ClusterName", local.dashboard_cluster, "ServiceName", local.dashboard_service, { label = "Service average" }],
+        [{
+          expression = "SEARCH('${local.web_task_search} MetricName=\"TaskMemoryUtilization\"', 'Average', 300)"
+          label      = "Task $${PROP('Dim.TaskId')}"
+        }]
       ]
     },
     {

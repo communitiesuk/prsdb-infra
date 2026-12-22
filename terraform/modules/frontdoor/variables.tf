@@ -61,6 +61,12 @@ variable "simulator_host" {
   default     = null
 }
 
+variable "nft_council_authorize_host" {
+  type        = string
+  description = "NFT council host for the performance-runner internal-access authorization exception"
+  default     = null
+}
+
 variable "simulator_allowed_ips" {
   type        = list(string)
   description = "Static IPv4 CIDRs permitted to call the simulator directly"
