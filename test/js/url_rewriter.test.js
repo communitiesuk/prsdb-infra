@@ -283,6 +283,9 @@ describe('url_rewriter', () => {
             expect(new_event.headers.host.value + new_event.uri).toBe('https://register-home-to-rent.communities.gov.uk/cross-site-entry/landlord/register-property/payment-return');
         });
 
+        // "dashboard" is an exception so /dashboard reaches the app unrewritten. The app redirects it to /, which the
+        // URL rewriter turns into /landlord or /local-council, sending each user to their own dashboard (or landlord
+        // registration). If it were rewritten to /landlord/dashboard, users without a landlord account would get a 403.
         it('returns the original url for the /dashboard endpoint', () => {
             // given
             const event = createRequestEvent(registerHomeToRentHost, '/dashboard');
