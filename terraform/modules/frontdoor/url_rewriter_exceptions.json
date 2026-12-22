@@ -13,5 +13,6 @@
   ".well-known",
   "system-operator",
   "cross-site-entry",
-  "accessibility-statement"
+  "accessibility-statement",
+  "dashboard"
 ]
