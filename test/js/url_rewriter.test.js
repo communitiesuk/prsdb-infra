@@ -85,25 +85,25 @@ describe('url_rewriter', () => {
     });
 
     it('preserves landlord, local-council, and system-operator routes', () => {
-        const landlord_event = createRequestEvent(registerHomeToRentHost, '/dashboard');
-        const council_event = createRequestEvent(searchLandlordHomeInformationHost, '/dashboard');
+        const landlord_event = createRequestEvent(registerHomeToRentHost, '/some-page');
+        const council_event = createRequestEvent(searchLandlordHomeInformationHost, '/some-page');
         const operator_event = createRequestEvent(searchLandlordHomeInformationHost, '/system-operator/manage-council-users/1');
 
-        expect(url_rewriter_with_nft_exceptions(landlord_event).uri).toBe('/landlord/dashboard');
-        expect(url_rewriter_with_nft_exceptions(council_event).uri).toBe('/local-council/dashboard');
+        expect(url_rewriter_with_nft_exceptions(landlord_event).uri).toBe('/landlord/some-page');
+        expect(url_rewriter_with_nft_exceptions(council_event).uri).toBe('/local-council/some-page');
         expect(url_rewriter_with_nft_exceptions(operator_event).uri).toBe('/system-operator/manage-council-users/1');
     });
 
     describe('for the register-home-to-rent domain', () => {
-        it('inserts /landlord into the dashboard URL', () => {
+        it('inserts /landlord into a URL whose first path segment is not an exception', () => {
             // given
-            const event = createRequestEvent(registerHomeToRentHost, '/dashboard');
+            const event = createRequestEvent(registerHomeToRentHost, '/some-page');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-home-to-rent.communities.gov.uk/landlord/dashboard');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-home-to-rent.communities.gov.uk/landlord/some-page');
         });
 
         it('returns the original url if the first path segment after the domain is already /landlord', () => {
@@ -119,13 +119,13 @@ describe('url_rewriter', () => {
 
         it('inserts /landlord into a URL which has a /landlord segment, but not as the first path segment', () => {
             // given
-            const event = createRequestEvent(registerHomeToRentHost, '/dashboard/landlord');
+            const event = createRequestEvent(registerHomeToRentHost, '/some-page/landlord');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-home-to-rent.communities.gov.uk/landlord/dashboard/landlord');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-home-to-rent.communities.gov.uk/landlord/some-page/landlord');
 
         })
 
@@ -282,18 +282,29 @@ describe('url_rewriter', () => {
             // then
             expect(new_event.headers.host.value + new_event.uri).toBe('https://register-home-to-rent.communities.gov.uk/cross-site-entry/landlord/register-property/payment-return');
         });
-    });
 
-    describe('for the search-landlord-home-information domain', () => {
-        it('inserts /local-council into the dashboard URL', () => {
+        it('returns the original url for the /dashboard endpoint', () => {
             // given
-            const event = createRequestEvent(searchLandlordHomeInformationHost, '/dashboard');
+            const event = createRequestEvent(registerHomeToRentHost, '/dashboard');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://search-landlord-home-information.communities.gov.uk/local-council/dashboard');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-home-to-rent.communities.gov.uk/dashboard');
+        });
+    });
+
+    describe('for the search-landlord-home-information domain', () => {
+        it('inserts /local-council into a URL whose first path segment is not an exception', () => {
+            // given
+            const event = createRequestEvent(searchLandlordHomeInformationHost, '/some-page');
+
+            // when
+            const new_event = url_rewriter(event);
+
+            // then
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://search-landlord-home-information.communities.gov.uk/local-council/some-page');
         });
 
         it('returns the original url if the first path segment after the domain is already /local-council', () => {
@@ -309,13 +320,13 @@ describe('url_rewriter', () => {
 
         it('inserts /local-council into a URL which has a /local-council segment, but not as the first path segment', () => {
             // given
-            const event = createRequestEvent(searchLandlordHomeInformationHost, '/dashboard/local-council');
+            const event = createRequestEvent(searchLandlordHomeInformationHost, '/some-page/local-council');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://search-landlord-home-information.communities.gov.uk/local-council/dashboard/local-council');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://search-landlord-home-information.communities.gov.uk/local-council/some-page/local-council');
 
         })
 
@@ -483,18 +494,29 @@ describe('url_rewriter', () => {
             // then
             expect(new_event.headers.host.value + new_event.uri).toBe('https://search-landlord-home-information.communities.gov.uk/login/oauth2/code/one-login');
         });
-    });
 
-    describe('for the register-your-rental-property domain', () => {
-        it('inserts /landlord into the dashboard URL', () => {
+        it('returns the original url for the /dashboard endpoint', () => {
             // given
-            const event = createRequestEvent(registerYourRentalPropertyHost, '/dashboard');
+            const event = createRequestEvent(searchLandlordHomeInformationHost, '/dashboard');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/landlord/dashboard');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://search-landlord-home-information.communities.gov.uk/dashboard');
+        });
+    });
+
+    describe('for the register-your-rental-property domain', () => {
+        it('inserts /landlord into a URL whose first path segment is not an exception', () => {
+            // given
+            const event = createRequestEvent(registerYourRentalPropertyHost, '/some-page');
+
+            // when
+            const new_event = url_rewriter(event);
+
+            // then
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/landlord/some-page');
         });
 
         it('returns the original url if the first path segment after the domain is already /landlord', () => {
@@ -510,13 +532,13 @@ describe('url_rewriter', () => {
 
         it('inserts /landlord into a URL which has a /landlord segment, but not as the first path segment', () => {
             // given
-            const event = createRequestEvent(registerYourRentalPropertyHost, '/dashboard/landlord');
+            const event = createRequestEvent(registerYourRentalPropertyHost, '/some-page/landlord');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/landlord/dashboard/landlord');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/landlord/some-page/landlord');
         })
 
         it('inserts /landlord into a URL where the first path segment is /local-council', () => {
@@ -672,18 +694,29 @@ describe('url_rewriter', () => {
             // then
             expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/login/oauth2/code/one-login');
         });
-    });
 
-    describe('for the check-rental-property-or-landlord domain', () => {
-        it('inserts /local-council into the dashboard URL', () => {
+        it('returns the original url for the /dashboard endpoint', () => {
             // given
-            const event = createRequestEvent(checkRentalPropertyOrLandlordHost, '/dashboard');
+            const event = createRequestEvent(registerYourRentalPropertyHost, '/dashboard');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://check-rental-property-or-landlord.communities.gov.uk/local-council/dashboard');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://register-your-rental-property.service.gov.uk/dashboard');
+        });
+    });
+
+    describe('for the check-rental-property-or-landlord domain', () => {
+        it('inserts /local-council into a URL whose first path segment is not an exception', () => {
+            // given
+            const event = createRequestEvent(checkRentalPropertyOrLandlordHost, '/some-page');
+
+            // when
+            const new_event = url_rewriter(event);
+
+            // then
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://check-rental-property-or-landlord.communities.gov.uk/local-council/some-page');
         });
 
         it('returns the original url if the first path segment after the domain is already /local-council', () => {
@@ -699,13 +732,13 @@ describe('url_rewriter', () => {
 
         it('inserts /local-council into a URL which has a /local-council segment, but not as the first path segment', () => {
             // given
-            const event = createRequestEvent(checkRentalPropertyOrLandlordHost, '/dashboard/local-council');
+            const event = createRequestEvent(checkRentalPropertyOrLandlordHost, '/some-page/local-council');
 
             // when
             const new_event = url_rewriter(event);
 
             // then
-            expect(new_event.headers.host.value + new_event.uri).toBe('https://check-rental-property-or-landlord.communities.gov.uk/local-council/dashboard/local-council');
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://check-rental-property-or-landlord.communities.gov.uk/local-council/some-page/local-council');
         })
 
         it('inserts /local-council into a URL where the first path segment is /landlord', () => {
@@ -882,6 +915,17 @@ describe('url_rewriter', () => {
 
             // then
             expect(new_event.headers.host.value + new_event.uri).toBe('https://check-rental-property-or-landlord.communities.gov.uk/login/oauth2/code/one-login');
+        });
+
+        it('returns the original url for the /dashboard endpoint', () => {
+            // given
+            const event = createRequestEvent(checkRentalPropertyOrLandlordHost, '/dashboard');
+
+            // when
+            const new_event = url_rewriter(event);
+
+            // then
+            expect(new_event.headers.host.value + new_event.uri).toBe('https://check-rental-property-or-landlord.communities.gov.uk/dashboard');
         });
     });
 });
