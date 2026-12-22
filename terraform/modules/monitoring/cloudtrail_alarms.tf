@@ -43,7 +43,7 @@ resource "aws_cloudwatch_metric_alarm" "unauthorized_api_calls" {
   alarm_description   = "There have been >=3 unauthorized calls to the AWS API in the last minute"
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
-  metric_name         = aws_cloudwatch_log_metric_filter.unauthorized_api_calls.name
+  metric_name         = aws_cloudwatch_log_metric_filter.unauthorized_api_calls.metric_transformation[0].name
   namespace           = "LogMetrics"
   evaluation_periods  = 1
   period              = 60

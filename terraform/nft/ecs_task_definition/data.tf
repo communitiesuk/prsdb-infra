@@ -202,9 +202,6 @@ data "aws_ssm_parameter" "sentry_uptime_monitor_id" {
   name = "${local.environment_name}-prsdb-sentry-uptime-monitor-id"
 }
 
-data "aws_ssm_parameter" "beta_feedback_team_email_address" {
-  name = "${local.environment_name}-prsdb-beta-feedback-team-email-address"
-}
 data "aws_ecr_repository" "one_login_simulator" {
   name = "nft-one-login-simulator"
 }
