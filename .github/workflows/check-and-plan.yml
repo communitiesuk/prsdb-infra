@@ -287,3 +287,8 @@ jobs:
         run: |
           terraform -chdir=terraform/production init -backend=false -test-directory=frontdoor-tests
           terraform -chdir=terraform/production test -test-directory=frontdoor-tests
+
+      - name: Test NFT frontdoor WAF rules
+        run: |
+          terraform -chdir=terraform/nft init -backend=false -test-directory=frontdoor-tests
+          terraform -chdir=terraform/nft test -test-directory=frontdoor-tests
