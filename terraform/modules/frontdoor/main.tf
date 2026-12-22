@@ -1,5 +1,11 @@
 locals {
   cloudfront_header_name = "X-CLOUDFRONT-HEADER"
+  nft_oauth_exceptions   = var.environment_name == "nft" && var.simulator_host != null
+  oauth_callback_label   = "prsdb:oauth-callback"
+  oauth_callback_paths = [
+    "/login/oauth2/code/one-login",
+    "/local-council/login/oauth2/code/internal-access",
+  ]
 }
 
 terraform {
