@@ -33,6 +33,13 @@ data "aws_iam_policy_document" "upload_to_quarantine" {
   }
 
   statement {
+    # Without this, S3 returns 403 rather than 404 for an upload that doesn't exist
+    sid       = "ListQuarantine"
+    actions   = ["s3:ListBucket"]
+    resources = [module.quarantine_bucket.bucket_arn]
+  }
+
+  statement {
     sid    = "AllowKMSUsage"
     effect = "Allow"
     actions = [
