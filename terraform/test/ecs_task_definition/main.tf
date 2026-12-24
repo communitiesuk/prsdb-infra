@@ -91,9 +91,14 @@ locals {
       name  = "CLOUDFRONT_DISTRIBUTION_ID"
       value = data.aws_ssm_parameter.cloudfront_distribution_id.value
     },
+    # TODO: PDJB-2551: Remove email queue once notification queue has replaced it
     {
       name  = "EMAIL_QUEUE_NAME"
       value = data.aws_ssm_parameter.email_queue_name.value
+    },
+    {
+      name  = "NOTIFICATION_QUEUE_NAME"
+      value = data.aws_ssm_parameter.notification_queue_name.value
     },
     {
       name  = "GOV_UK_PAY_MANUAL_INTERVENTION_EMAIL_ADDRESS"

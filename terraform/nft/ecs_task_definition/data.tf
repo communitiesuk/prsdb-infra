@@ -222,8 +222,13 @@ data "aws_ssm_parameter" "gov_uk_pay_manual_intervention_email_address" {
   name = "${local.environment_name}-prsdb-gov-uk-pay-manual-intervention-email-address"
 }
 
+# TODO: PDJB-2551: Remove email queue once notification queue has replaced it
 data "aws_ssm_parameter" "email_queue_name" {
   name = "${local.environment_name}-prsdb-email-queue-name"
+}
+
+data "aws_ssm_parameter" "notification_queue_name" {
+  name = "${local.environment_name}-prsdb-notification-queue-name"
 }
 
 data "aws_ssm_parameter" "notify_allowlist_fallback_email_address" {
