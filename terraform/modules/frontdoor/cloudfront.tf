@@ -97,6 +97,20 @@ resource "aws_cloudfront_distribution" "main" {
       function_arn = aws_cloudfront_function.url_rewriter.arn
     }
   }
+
+  # Must come after the maintenance behaviours so that maintenance mode's "*" path still takes precedence.
+  ordered_cache_behavior {
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    cache_policy_id            = aws_cloudfront_cache_policy.assets.id
+    compress                   = true
+    origin_request_policy_id   = aws_cloudfront_origin_request_policy.assets.id
+    path_pattern               = "/assets/*"
+    response_headers_policy_id = data.aws_cloudfront_response_headers_policy.main.id
+    target_origin_id           = local.origin_id
+    viewer_protocol_policy     = "redirect-to-https"
+  }
+
   custom_error_response {
     error_code            = 500
     error_caching_min_ttl = 0
@@ -201,11 +215,39 @@ resource "aws_cloudfront_cache_policy" "main" {
   }
 }
 
+resource "aws_cloudfront_cache_policy" "assets" {
+  name        = "${var.environment_name}-assets"
+  min_ttl     = 0
+  default_ttl = 0
+
+  parameters_in_cache_key_and_forwarded_to_origin {
+    # Static assets don't vary by user, so exclude cookies from the cache key to share cached copies between users.
+    cookies_config {
+      cookie_behavior = "none"
+    }
+
+    # CloudFront always forwards If-* headers to the origin, so include those that can produce a 412 in the cache
+    # key to stop a cached 412 being served to requests without the same header values.
+    headers_config {
+      header_behavior = "whitelist"
+      headers {
+        items = ["If-Match", "If-Unmodified-Since"]
+      }
+    }
+
+    query_strings_config {
+      query_string_behavior = "all"
+    }
+
+    enable_accept_encoding_gzip   = true
+    enable_accept_encoding_brotli = true
+  }
+}
+
 data "aws_cloudfront_response_headers_policy" "main" {
   name = "Managed-SecurityHeadersPolicy"
 }
 
-# TODO: PDJB-2217 - Make the copy of this policy forward the same headers
 resource "aws_cloudfront_origin_request_policy" "main" {
   name = var.environment_name
 
@@ -214,6 +256,26 @@ resource "aws_cloudfront_origin_request_policy" "main" {
   }
 
   # Only forward the headers the app needs, e.g. to stop clients setting X-Forwarded-Host.
+  headers_config {
+    header_behavior = "whitelist"
+    headers {
+      items = ["Accept", "Host", "Referer", "User-Agent"]
+    }
+  }
+
+  query_strings_config {
+    query_string_behavior = "all"
+  }
+}
+
+resource "aws_cloudfront_origin_request_policy" "assets" {
+  name = "${var.environment_name}-assets"
+
+  cookies_config {
+    cookie_behavior = "none"
+  }
+
+  # Keep in sync with the headers forwarded by aws_cloudfront_origin_request_policy.main.
   headers_config {
     header_behavior = "whitelist"
     headers {
