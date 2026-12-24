@@ -136,7 +136,9 @@ locals {
       period = 300
       stat   = "Maximum"
       metrics = [
-        ["AWS/SQS", "ApproximateAgeOfOldestMessage", "QueueName", "${local.queue_prefix}-email-queue", { label = "Email" }],
+        ["AWS/SQS", "ApproximateAgeOfOldestMessage", "QueueName", "${local.queue_prefix}-notification-queue", { label = "Emails and letters" }],
+        # TODO: PDJB-2551: Remove -email-queue metric, the email queue has been relaced by notification queue
+        [".", ".", ".", "${local.queue_prefix}-email-queue", { label = "(Legacy) Email" }],
         [".", ".", ".", "${local.queue_prefix}-scan-result-queue", { label = "File scan results" }]
       ]
     },
@@ -145,7 +147,9 @@ locals {
       period = 300
       stat   = "Maximum"
       metrics = [
-        ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", "${local.queue_prefix}-email-queue", { label = "Email" }],
+        ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", "${local.queue_prefix}-notification-queue", { label = "Emails and letters" }],
+        # TODO: PDJB-2551: Remove -email-queue metric, the email queue has been relaced by notification queue
+        [".", ".", ".", "${local.queue_prefix}-email-queue", { label = "(Legacy) Email" }],
         [".", ".", ".", "${local.queue_prefix}-scan-result-queue", { label = "File scan results" }]
       ]
     },
@@ -154,7 +158,9 @@ locals {
       period = 300
       stat   = "Maximum"
       metrics = [
-        ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", "${local.queue_prefix}-email-dead-letter-queue", { label = "Email" }],
+        ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", "${local.queue_prefix}-notification-dead-letter-queue", { label = "Emails and letters" }],
+        # TODO: PDJB-2551: Remove -email-dead-letter-queue metric, the email queue has been relaced by notification queue
+        [".", ".", ".", "${local.queue_prefix}-email-dead-letter-queue", { label = "(Legacy) Email" }],
         [".", ".", ".", "${local.queue_prefix}-scan-result-dead-letter-queue", { label = "File scan results" }],
         [".", ".", ".", "${local.queue_prefix}-scheduled-tasks-dead-letter-queue", { label = "Scheduled task invocations" }]
       ]

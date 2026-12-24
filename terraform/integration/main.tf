@@ -321,8 +321,18 @@ module "monitoring" {
   backed_up_s3_bucket_names               = [module.file_upload.safe_bucket_name]
 }
 
+# TODO: PDJB-2551: Remove email queue once notification queue has replaced it
 module "email_queue" {
   source = "../modules/email_queue"
+
+  environment_name                 = local.environment_name
+  webapp_ecs_task_role_name        = module.ecr.webapp_ecs_task_role_name
+  async_worker_ecs_task_role_name  = module.ecr.async_worker_ecs_task_role_name
+  non_critical_alarm_sns_topic_arn = module.monitoring.non_critical_alarm_sns_topic_arn
+}
+
+module "notification_queue" {
+  source = "../modules/notification_queue"
 
   environment_name                 = local.environment_name
   webapp_ecs_task_role_name        = module.ecr.webapp_ecs_task_role_name

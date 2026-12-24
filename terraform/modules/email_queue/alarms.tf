@@ -18,6 +18,8 @@ resource "aws_cloudwatch_metric_alarm" "email_dead_letter_queue_not_empty" {
   }
 
   alarm_description = <<-EOT
+    This is the legacy email queue, replaced by ${var.environment_name}-prsdb-notification-queue.
+    The app is no longer expected to use it, so this alarm should never go off.
     One or more emails could not be sent after repeated retries.
     Search the ${local.async_worker_log_group} log group for "Error processing message" to find the cause,
     fix it, then redrive ${aws_sqs_queue.email_dead_letter_queue.name} back to ${aws_sqs_queue.email_queue.name}.
@@ -41,6 +43,8 @@ resource "aws_cloudwatch_metric_alarm" "email_dead_letter_queue_many_failures" {
   }
 
   alarm_description = <<-EOT
+    This is the legacy email queue, replaced by ${var.environment_name}-prsdb-notification-queue.
+    The app is no longer expected to use it, so this alarm should never go off.
     10 or more emails could not be sent after repeated retries, so email sending may be failing altogether.
     Search the ${local.async_worker_log_group} log group for "Error processing message" to find the cause,
     fix it, then redrive ${aws_sqs_queue.email_dead_letter_queue.name} back to ${aws_sqs_queue.email_queue.name}.
@@ -64,6 +68,8 @@ resource "aws_cloudwatch_metric_alarm" "email_queue_oldest_message_age" {
   }
 
   alarm_description = <<-EOT
+    This is the legacy email queue, replaced by ${var.environment_name}-prsdb-notification-queue.
+    The app is no longer expected to use it, so this alarm should never go off.
     An email has been waiting on ${aws_sqs_queue.email_queue.name} for over 2 hours.
     The async worker may be stopped or failing (its logs are in the ${local.async_worker_log_group} log group);
     messages are deleted after 4 days without reaching the dead letter queue.
